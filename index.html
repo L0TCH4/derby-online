@@ -46,6 +46,10 @@ header b{font-size:22px;color:var(--gold);font-weight:400}
 #create{background:var(--pink)!important}
 #msg{position:fixed;left:8px;right:8px;top:45%;background:#000e;border:2px solid var(--cyan);border-radius:10px;padding:10px;text-align:center;z-index:2;pointer-events:none}
 #msg:empty{display:none}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+main.racing #tabs,main.racing #grid,main.racing #bar{display:none}
+main.racing #track{flex:1}
+#result{top:52px!important;bottom:22px!important}
 </style>
 </head>
 <body>
@@ -64,7 +68,7 @@ header b{font-size:22px;color:var(--gold);font-weight:400}
   <b class="big" id="timer"></b>
   <div>コイン <b class="big" id="coins"></b></div>
 </header>
-<div id="track" class="game" hidden></div>
+<div id="track" class="game" hidden><canvas id="cv"></canvas><div id="result" hidden></div></div>
 <div id="tabs" class="game" hidden><button data-t="w">単勝</button><button data-t="q">馬連</button><button data-t="e">馬単</button></div>
 <div id="grid" class="game" hidden></div>
 <div id="pick" class="game" hidden></div>
@@ -77,11 +81,11 @@ header b{font-size:22px;color:var(--gold);font-weight:400}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const PREFIX="p2pkeiba-v2-", N=6, DIST=1600, DT=0.1, SPEEDUP=4, BET_MS=30000, RESULT_MS=8000;
+const PREFIX="p2pkeiba-v3-", N=6, DIST=1600, DT=0.1, SPEEDUP=3, BET_MS=30000, RESULT_MS=8000;
 const WAKU=[["#fff","#000"],["#222","#fff"],["#d7262e","#fff"],["#1e5fbf","#fff"],["#f5d416","#000"],["#1d8a45","#fff"]];
 const NAMES="イナズマ,ハヤテ,カゼノコ,シラス,ドリーム,ワルツ,クロガネ,ハナマル,アケボシ,カミナリ,シオサイ,ダイフク,コユキ,ツバサ".split(",");
 const STYLES=["逃げ","先行","差し","追込"];
-const PACE=[[1.045,1,.965],[1.025,1,.985],[.985,1,1.02],[.965,.995,1.045]];
+const PACE=[[1.09,.995,.93],[1.045,1,.97],[.96,1,1.05],[.92,.99,1.11]];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const badge=i=>`<i class="no" style="background:${WAKU[i][0]};color:${WAKU[i][1]}">${+i+1}</i>`;
 let toast;
@@ -90,20 +94,24 @@ const store=(s,k,v)=>{try{const st=window[s];if(v===undefined)return st.getItem(
 
 // ---- レース ----
 function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// 序盤→中盤→終盤の速度をなめらかにつなぐ
+function pace(style,p){const [a,b,c]=PACE[style];return p<.25?a:p<.45?a+(b-a)*(p-.25)/.2:p<.6?b:p<.75?b+(c-b)*(p-.6)/.15:c}
 const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 function makeHorses(){
   const pool=[...NAMES];
-  return WAKU.map(()=>({name:pool.splice(Math.random()*pool.length|0,1)[0],style:Math.random()*4|0,speed:50+(Math.random()*50|0),stamina:50+(Math.random()*50|0),cond:Math.random()*3|0}));
+  // 能力に段差をつけて、強い馬と弱い馬をはっきりさせる
+  const speeds=[96,84,72,62,52,42].sort(()=>Math.random()-.5);
+  return WAKU.map((_,i)=>({name:pool.splice(Math.random()*pool.length|0,1)[0],style:Math.random()*4|0,speed:speeds[i]+(Math.random()*7|0)-3,stamina:50+(Math.random()*50|0),cond:Math.random()*3|0}));
 }
 function simulate(horses,seed,record){
   const r=rng(seed);
-  const hs=horses.map(h=>({h,x:0,t:0,form:1+(r()-.5)*.05+(h.cond-1)*.006,noise:0}));
+  const hs=horses.map(h=>({h,x:0,t:0,form:1+(r()-.5)*.05+(h.cond-1)*.012,noise:0}));
   const frames=[];
   for(let step=1;hs.some(s=>!s.t);step++){
     for(const s of hs){
       const p=s.x/DIST,h=s.h;
       s.noise=s.noise*.97+(r()-.5)*.12;
-      let v=(16+h.speed*.012)*s.form*PACE[h.style][p<.33?0:p<.7?1:2]+s.noise;
+      let v=(15.6+h.speed*.022)*s.form*pace(h.style,p)+s.noise;
       const limit=.55+h.stamina*.004;
       if(p>limit)v*=1-(p-limit)*.12;
       v*=Math.min(1,.6+step*DT*.15);
@@ -113,7 +121,7 @@ function simulate(horses,seed,record){
     if(record)frames.push(hs.map(s=>s.x));
   }
   const order=hs.map((s,i)=>i).sort((a,b)=>hs[a].t-hs[b].t);
-  return{order,frames};
+  return{order,frames,times:hs.map(s=>s.t)};
 }
 // 券の種類ごとの組み合わせ。キーは "w:0" "q:0-1" "e:1-0"
 const ALL=[];
@@ -230,7 +238,7 @@ $("join").onclick=()=>{
 };
 
 // ---- 画面 ----
-let tab="w",sel=null,shown="",raf=0,deadline=0;
+let tab="w",sel=null,shown="",deadline=0;
 const label=k=>{const [t,c]=k.split(":");return{w:"単勝",q:"馬連",e:"馬単"}[t]+" "+c.split("-").map(i=>+i+1).join(t==="e"?"→":"-")};
 function draw(){
   const p=S.players.find(p=>p.pid===me),open=S.phase==="bet"&&!S.lost;
@@ -239,37 +247,128 @@ function draw(){
   $("grid").style.gridTemplateColumns=`repeat(${tab==="w"?3:5},1fr)`;
   $("grid").innerHTML=ALL.filter(k=>k[0]===tab).map(k=>{
     const ids=k.slice(2).split("-"),h=S.horses[ids[0]],bet=p.bets[k];
-    const head=tab==="w"?`${badge(ids[0])} ${esc(h.name)}<br>${STYLES[h.style]} 調子${["△","○","◎"][h.cond]}`:ids.map(badge).join(tab==="e"?"→":"-");
+    const head=tab==="w"?`${["◎","○","▲","△","",""][ALL.slice(0).filter(x=>x[0]==="w"&&S.odds[x]<S.odds[k]).length]}${badge(ids[0])} ${esc(h.name)}<br>速${h.speed} 体${h.stamina} 調${["△","○","◎"][h.cond]}`:ids.map(badge).join(tab==="e"?"→":"-");
     return`<button data-k="${k}" class="${k===sel?"on":""} ${bet?"has":""}">${head}<em>${S.odds[k]}倍${bet?` ●${bet}`:""}</em></button>`;
   }).join("");
   $("pick").textContent=!open?"投票は締め切りました":sel?`${label(sel)} を選択中(${S.odds[sel]}倍)`:"買いたい馬券をタップ → 下のボタンで賭ける";
   document.querySelectorAll("#bar button").forEach(b=>b.disabled=!open||!sel||p.coins<+b.dataset.a);
   $("players").innerHTML=[...S.players].sort((a,b)=>b.coins-a.coins).map((q,i)=>`<span>${i+1}位 ${esc(q.name)}${q.pid===me?"★":""} ${q.coins}枚${q.online?"":"(離席)"}</span>`).join("");
 }
+// ---- 描画 ----
+// 脚質ごとの見た目: 毛色、たてがみ、体の太さ、呼び名
+const LOOK=[["#d2691e","#ffd98a",.85,"栗毛"],["#80401c","#140c08",1,"鹿毛"],["#c3c9d3","#f4f4f4",.95,"芦毛"],["#2b2730","#050505",1.2,"青毛"]];
+const cv=$("cv"),g=cv.getContext("2d");
+let res=null,t0=0;
+const dot=(x,y,rx,ry,c,a=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,a,0,7);g.fill()};
+const line=(pts,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.lineCap=g.lineJoin="round";g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()};
+const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+const text=(t,x,y,size,c="#fff",align="center")=>{g.font=size+"px DotGothic16,monospace";g.textAlign=align;g.lineWidth=3;g.strokeStyle="#000";g.strokeText(t,x,y);g.fillStyle=c;g.fillText(t,x,y)};
+// (x,y)は足元の中央。kは大きさ、phは脚の運び
+function horse(x,y,k,type,n,ph,run){
+  const [coat,mane,w]=LOOK[type];
+  g.save();g.translate(x,y);g.scale(k,k);
+  dot(0,0,24,3,"#0005");
+  const bob=run?Math.sin(ph*6.283)*2.5:0;
+  g.translate(0,bob);
+  const leg=(hx,off,back,c)=>{
+    const a=run?Math.sin((ph+off)*6.283):0,lift=run?Math.max(0,Math.cos((ph+off)*6.283)):0;
+    const knee=[hx+a*9+(back?-3:2),-13-lift*3],foot=[hx+a*17-(back?1:0),-bob-lift*9];
+    line([[hx,-24],knee],c,4.5*w);line([knee,foot],c,2.6*w);dot(foot[0],foot[1],2.6,2,"#111");
+  };
+  leg(-13,.12,1,"#0008");leg(13,.62,0,"#0008");
+  const wave=run?Math.sin(ph*12.566)*3:0;
+  line([[-19,-32],[-29,-32+wave],[-36,-24-wave+(run?-4:8)]],mane,6);
+  dot(0,-27,20,10*w,coat);dot(-12,-28,10*w,10*w,coat);dot(12,-27,9,10*w,coat);
+  leg(-11,0,1,coat);leg(15,.5,0,coat);
+  line([[14,-30],[26,-43]],coat,10*w);
+  dot(30,-44,8,4.5,coat,.45);dot(35,-41,3.5,3,coat);
+  line([[25,-48],[24,-54]],coat,3);dot(30,-46,1.2,1.2,"#000");
+  line([[13,-35],[19,-44],[25,-49]],mane,type?3.5:5);
+  if(type===0)line([[18,-44],[6,-46+wave],[-2,-40-wave]],mane,3);
+  if(type===1){dot(14,-4,2,3,"#fff");dot(-13,-4,2,3,"#fff")}
+  if(type===2)for(const [a,b] of [[-13,-30],[-6,-24],[2,-31],[10,-24],[-16,-23]])dot(a,b,2.4,2,"#8b93a1");
+  if(type===3)line([[28,-50],[33,-45],[30,-44],[36,-40]],"#fff",2);
+  // 騎手
+  const [silk,fg]=WAKU[n];
+  line([[0,-36],[7,-31],[3,-25]],"#eee",4);
+  line([[-2,-39],[10,-48]],silk,9);line([[8,-46],[20,-40]],silk,3.5);
+  dot(14,-52,5,5,"#f1c9a5");dot(14,-54,5.5,4,silk);
+  rect(-10,-35,11,10,silk);g.fillStyle=fg;g.font="bold 10px sans-serif";g.textAlign="center";g.fillText(n+1,-4.5,-26.5);
+  g.restore();
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!S)return;
+  const W=cv.clientWidth,Ht=cv.clientHeight,d=devicePixelRatio||1;
+  if(cv.width!==Math.round(W*d)||cv.height!==Math.round(Ht*d)){cv.width=Math.round(W*d);cv.height=Math.round(Ht*d)}
+  g.setTransform(d,0,0,d,0,0);
+  if(S.phase==="bet"){ // パドック
+    rect(0,0,W,Ht,"#2c8c48");
+    S.horses.forEach((h,i)=>{
+      const x=W*(i%3+.5)/3,y=Ht*(i<3?.5:1)-15,k=Math.min(W/230,Ht/150,1.2);
+      horse(x,y,k,h.style,i,now/1400+i*.17,true);
+      text(`${i+1} ${h.name} ${STYLES[h.style]}`,x,y+12,11);
+    });
+    return;
+  }
+  const sec=S.phase==="race"?Math.max(0,(now-t0)/1000*SPEEDUP):1e4;
+  const f=Math.min(sec/DT,res.frames.length-1),i=f|0,a=res.frames[i],b=res.frames[i+1]||a;
+  const xs=a.map((x,j)=>x+(b[j]-x)*(f-i));
+  const done=j=>res.times[j]<=sec;
+  const rank=[0,1,2,3,4,5].sort((p,q)=>done(p)||done(q)?(done(p)?res.times[p]:1e9)-(done(q)?res.times[q]:1e9):xs[q]-xs[p]);
+  const lead=Math.min(xs[rank[0]],DIST+8),tail=Math.min(...xs);
+  const span=Math.max(30,Math.min(75,lead-tail+14)),cam=lead-span*.82,m=W/span;
+  const sx=x=>(x-cam)*m,top=Ht*.34;
+  // 空、観客席、芝、柵
+  const sky=g.createLinearGradient(0,0,0,top);sky.addColorStop(0,"#3f8fe0");sky.addColorStop(1,"#cfeaff");
+  rect(0,0,W,top,sky);
+  rect(0,top*.45,W,top*.55,"#5b5f77");
+  const off=cam*m*.3;
+  for(let c=Math.floor(off/7);c*7-off<W;c++)for(let r=0;r<4;r++)dot(c*7-off+(r%2)*3,top*.55+r*top*.1,2,2.4,["#f66","#fd5","#6cf","#eee","#7d7"][Math.abs(c*7+r*3)%5]);
+  rect(0,top,W,Ht-top,"#2f9a4c");
+  for(let s=Math.floor(cam/10)*10;s<cam+span;s+=10)if(s/10%2===0)rect(sx(s),top,10*m,Ht-top,"#278640");
+  rect(0,top+2,W,3,"#fff");
+  for(let s=Math.floor(cam/5)*5;s<cam+span;s+=5)rect(sx(s),top+2,2,12,"#fff");
+  for(let s=200;s<DIST;s+=200){const x=sx(s);if(x>-30&&x<W+30){rect(x,top-22,3,26,"#fff");text(DIST-s,x,top-24,12,"#ffd60a")}}
+  const gx=sx(DIST);
+  if(gx<W+20){for(let y=top;y<Ht;y+=7)rect(gx+((y-top)/7%2|0)*4,y,4,7,"#fff");rect(gx,top-36,4,40,"#d7262e");text("GOAL",gx,top-38,13,"#ffd60a")}
+  const k=Math.min((Ht-top)/150,W/300,1.25);
+  S.horses.forEach((h,n)=>{
+    const y=top+18+(Ht-top-42)*(n+.5)/6+8,x=sx(xs[n]),p=xs[n]/DIST;
+    if(x<8){text(`◀${n+1}番 ${Math.round(lead-xs[n])}m後ろ`,4,y-8,11,"#fff","left");return}
+    const moving=sec>0&&p<1.04,ph=sec*.7+n*.23;
+    if(moving)for(let j=0;j<5;j++){const q=(sec*1.7+j/5)%1;dot(x-22*k-q*35*k,y-q*12*k,2+q*3,2+q*2,`rgba(190,160,110,${.6*(1-q)})`)}
+    if(moving&&h.style>1&&p>.68)for(let j=0;j<3;j++)line([[x-45*k-j*6,y-(18+j*9)*k],[x-80*k-j*6,y-(18+j*9)*k]],"#ffe94a",2);
+    horse(x,y,k,h.style,n,ph,moving);
+    if(moving&&p>.55+h.stamina*.004+.04)text("💦",x+22*k,y-58*k,13);
+  });
+  // 順位、残り距離、実況、コース全体図
+  rank.forEach((n,r)=>{const x=14+r*24;dot(x,14,10,10,WAKU[n][0]);g.fillStyle=WAKU[n][1];g.font="bold 12px sans-serif";g.textAlign="center";g.fillText(n+1,x,18)});
+  const left=Math.max(0,Math.ceil(DIST-lead)),one=rank[0],nm=n=>`${n+1}番${S.horses[n].name}`;
+  text(left?`残り${left}m`:"ゴール",W-6,19,16,"#ffd60a","right");
+  const closer=rank.slice(1,4).find(n=>S.horses[n].style>1);
+  const say=!left?`${nm(one)} 1着でゴールイン!`:sec<3?"スタートしました!":left>1100?`${nm(one)}がハナを切る!`:left>600?`先頭は${nm(one)}、2番手${nm(rank[1])}`:left>400?"第4コーナー、各馬動いた!":closer!==undefined&&left<300?`外から${nm(closer)}が追い込んでくる!`:`直線!${nm(one)}先頭!`;
+  text(say,W/2,40,14);
+  rect(10,Ht-9,W-20,3,"#fff8");
+  xs.forEach((x,n)=>dot(10+(W-20)*Math.min(1,x/DIST),Ht-8,5,5,WAKU[n][0]));
+}
+requestAnimationFrame(frame);
+const margin=s=>s<.02?"ハナ":s<.05?"クビ":(s*17/2.4).toFixed(1)+"馬身";
 function show(s,you){
   S=s;me=you;
   deadline=performance.now()+s.left;
   const key=s.no+":"+s.phase;
   if(key!==shown){
-    shown=key;cancelAnimationFrame(raf);
+    shown=key;
     if(s.phase==="bet")sel=null;
+    document.querySelector("main").classList.toggle("racing",s.phase!=="bet");
     $("title").textContent=`第${s.no}R `+({bet:"投票受付中",race:"レース中",result:"結果"})[s.phase];
-    $("track").innerHTML=s.horses.map((h,i)=>`<div class="lane"><small>${esc(h.name)}</small><div class="horse">${badge(i)}<span>🏇</span></div></div>`).join("");
-    const res=s.seed===null?null:simulate(s.horses,s.seed,true);
-    const move=xs=>document.querySelectorAll(".horse").forEach((el,i)=>{const p=Math.min(1,xs[i]/DIST);el.style.left=`calc(${p*100}% - ${p*40}px)`});
-    if(s.phase==="race"){
-      const t0=performance.now()-s.elapsed;
-      const tick=now=>{
-        const f=Math.max(0,(now-t0)/1000*SPEEDUP/DT),i=Math.min(f|0,res.frames.length-1);
-        const a=res.frames[i],b=res.frames[i+1]||a;
-        move(a.map((x,j)=>x+(b[j]-x)*(f%1)));
-        if(i<res.frames.length-1)raf=requestAnimationFrame(tick);
-      };
-      raf=requestAnimationFrame(tick);
-    }else if(res){
-      move(Array(N).fill(DIST));
+    res=s.seed===null?null:simulate(s.horses,s.seed,true);
+    t0=performance.now()-s.elapsed;
+    const r=$("result");r.hidden=s.phase!=="result";
+    if(s.phase==="result"){
       const p=s.players.find(p=>p.pid===you);
-      $("track").insertAdjacentHTML("beforeend",`<div id="result">${res.order.slice(0,3).map((i,n)=>`<div>${n+1}着 ${badge(i)} ${esc(s.horses[i].name)}</div>`).join("")}<div class="big" style="color:var(--gold)">${p.gain?`払戻 ${p.gain}枚!`:Object.keys(p.bets).length?"はずれ":""}</div></div>`);
+      r.innerHTML=res.order.slice(0,3).map((i,n)=>`<div>${n+1}着 ${badge(i)} ${esc(s.horses[i].name)} ${n?margin(res.times[i]-res.times[res.order[n-1]]):""}</div>`).join("")+`<div class="big" style="color:var(--gold)">${p.gain?`払戻 ${p.gain}枚!`:Object.keys(p.bets).length?"はずれ":""}</div>`;
     }
   }
   draw();
