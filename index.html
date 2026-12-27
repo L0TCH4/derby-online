@@ -196,7 +196,7 @@ const raceMs=()=>simulate(H.horses,H.seed,true,H.dist,H.carrots).frames.length*D
 function feed(id,horse){
   const p=members.get(id);
   if(!p||H.phase!=="race"||p.carrot>=3||!Object.keys(p.bets).some(k=>k.slice(2).split("-").includes(String(horse))))return;
-  const step=Math.ceil((Date.now()-H.start)/1000*SPEEDUP/DT)+8;
+  const step=Math.ceil((Date.now()-H.start)/1000*SPEEDUP/DT)+20;
   if(simulate(H.horses,H.seed,false,H.dist,H.carrots).times[horse]<=step*DT)return;
   p.carrot++;H.carrots.push([Number(horse),step]);H.until=H.start+raceMs();
   broadcast();
@@ -436,12 +436,12 @@ function frame(now){
     if(gx<W+20){for(let y=top;y<Ht;y+=7)rect(gx+((y-top)/7%2|0)*4,y,4,7,"#fff");rect(gx,top-36,4,40,"#d7262e");text("GOAL",gx,top-38,13,"#ffd60a")}
     const k=Math.min((Ht-top)/150,W/300,1.25);
     S.horses.forEach((h,n)=>{
-      const y=top+18+(Ht-top-30)*(n+.5)/6,x=sx(xs[n]),p=xs[n]/D;
-      if(x<8){text(`◀${n+1}番 ${Math.round(lead-xs[n])}m後ろ`,4,y-8,11,"#fff","left");return}
-      const moving=sec>0&&p<1.04,ph=sec*.7+n*.23;
+      const y=top+18+(Ht-top-30)*(n+.5)/6,raw=sx(xs[n]),x=Math.max(raw,40*k);
+      const moving=sec>0&&S.phase==="race",ph=sec*.7+n*.23;
       if(moving)for(let j=0;j<5;j++){const q=(sec*1.7+j/5)%1;dot(x-22*k-q*35*k,y-q*12*k,2+q*3,2+q*2,`rgba(190,160,110,${.6*(1-q)})`)}
       horse(x,y,k,h.style,n,ph,moving);
       if(wind.includes(n))gust(x,y,k,now);
+      if(raw<0)text(`◀${Math.round(lead-xs[n])}m後ろ`,4,y+4,11,"#fff","left");
       if(moving&&boosted(n)){text("🥕💨",x+30*k,y-55*k,20);for(let j=0;j<3;j++)line([[x-45*k-j*6,y-(18+j*9)*k],[x-80*k-j*6,y-(18+j*9)*k]],"#ffe94a",2)}
     });
     topView(D,W-98,46,94,Math.max(48,top-40),xs,false);
