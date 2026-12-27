@@ -2,204 +2,202 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>P2P競馬</title>
-<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>メダル競馬</title>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:#eef1ea;--card:#fff;--ink:#17201a;--line:#9aa89d;--turf:#24703f;--turf2:#2c7d49;--red:#c8102e}
-@media(prefers-color-scheme:dark){:root{--bg:#101b14;--card:#18271d;--ink:#eaf1e9;--line:#4a6252;--red:#ff6b7a}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sans-serif}
-main{max-width:760px;margin:auto;padding:12px}
-h1,h2{font-family:"Dela Gothic One",sans-serif;font-weight:400;margin:12px 0 8px}
-h1{font-size:30px;border-bottom:4px double var(--ink)}
-h2{font-size:18px}
-input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);padding:7px 10px;border-radius:3px;max-width:100%}
-button{font-weight:700;cursor:pointer}
-button.go{background:var(--red);border-color:var(--red);color:#fff}
-button:disabled{opacity:.4;cursor:default}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-#track{background:repeating-linear-gradient(90deg,var(--turf) 0 10%,var(--turf2) 10% 20%);padding:6px 0;border-block:4px solid #fff}
-.lane{position:relative;height:30px;margin-right:44px;border-bottom:1px solid #ffffff40}
-.horse{position:absolute;left:0;top:2px;display:flex;align-items:center;gap:2px;font-size:22px;line-height:1}
-.horse span{display:inline-block;transform:scaleX(-1)}
-.no{display:inline-grid;place-items:center;width:22px;height:22px;border:1px solid #555;font:700 13px sans-serif;flex:none}
-.table{overflow-x:auto;background:var(--card)}
-table{width:100%;border-collapse:collapse;white-space:nowrap}
-td,th{border:1px solid var(--line);padding:4px 7px;text-align:left}
-.num{text-align:right;font-variant-numeric:tabular-nums}
+:root{color-scheme:dark;--bg:#14103a;--panel:#241c5c;--pink:#ff2e93;--cyan:#2ee6ff;--gold:#ffd60a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:#fff;font-family:"DotGothic16",monospace;touch-action:manipulation}
+body{height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{height:100%;max-width:480px;margin:auto;display:flex;flex-direction:column;gap:5px;padding:6px;border-inline:3px solid var(--pink)}
 [hidden]{display:none!important}
+button,input{font:inherit;color:#fff;border:2px solid var(--cyan);border-radius:8px;background:var(--panel)}
+button{cursor:pointer}
+button:disabled{opacity:.45}
+h1,.big{font-family:"Dela Gothic One",sans-serif;font-weight:400}
+header{display:flex;justify-content:space-between;align-items:center;gap:6px;background:#000;border:3px dotted var(--gold);border-radius:10px;padding:3px 8px}
+header b{font-size:22px;color:var(--gold);font-weight:400}
+#timer{color:var(--cyan)}
+#invite{padding:4px 8px;font-size:12px}
+#track{position:relative;flex:1.2;min-height:0;display:flex;flex-direction:column;background:repeating-linear-gradient(90deg,#14843f 0 10%,#1a9a4b 10% 20%);border-block:4px solid #fff;margin-inline:-6px}
+.lane{flex:1;min-height:0;position:relative;border-bottom:1px solid #ffffff55;font-size:11px;line-height:1}
+.lane>small{position:absolute;left:50%;top:50%;translate:-50% -50%;color:#ffffff99;white-space:nowrap}
+.horse{position:absolute;left:0;top:50%;translate:0 -50%;display:flex;align-items:center;font-size:20px}
+.horse span{display:inline-block;transform:scaleX(-1)}
+.no{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid #888;font:700 12px sans-serif;font-style:normal;flex:none}
+#result{position:absolute;inset:4px 12%;background:#000d;border:3px solid var(--gold);border-radius:12px;display:grid;place-content:center;text-align:center;font-size:14px;line-height:1.5}
+#tabs,#bar{display:flex;gap:6px}
+#tabs button{flex:1;padding:5px}
+#tabs .on{background:var(--cyan);color:#000}
+#grid{flex:1.5;min-height:0;display:grid;gap:3px;grid-auto-rows:1fr}
+#grid button{min-height:0;min-width:0;overflow:hidden;line-height:1.05;font-size:12px;border-width:1px}
+#grid em{display:block;font-style:normal;color:var(--gold);font-size:14px}
+#grid button.on{background:var(--pink);border-color:#fff;box-shadow:0 0 8px var(--pink)}
+#grid button.has{border:2px solid var(--gold)}
+#bar button{flex:1;padding:9px;font:20px "Dela Gothic One",sans-serif;border:0;border-radius:30px;color:#000;background:var(--gold);box-shadow:0 5px #9a7b00;margin-bottom:5px}
+#bar button+button{background:var(--pink);color:#fff;box-shadow:0 5px #8d1450}
+#bar button:active:enabled{translate:0 4px;box-shadow:0 1px #000}
+#players{display:flex;gap:10px;overflow-x:auto;white-space:nowrap;font-size:12px;color:var(--cyan);flex:none}
+#pick{font-size:12px;text-align:center;white-space:nowrap;overflow:hidden}
+#lobby{margin:auto 0;display:flex;flex-direction:column;gap:14px;text-align:center}
+#lobby h1{font-size:40px;color:var(--gold);text-shadow:0 0 12px var(--pink),3px 3px var(--pink)}
+#lobby input,#lobby button{padding:12px;font-size:18px;text-align:center;width:100%}
+#create{background:var(--pink)!important}
+#msg{position:fixed;left:8px;right:8px;top:45%;background:#000e;border:2px solid var(--cyan);border-radius:10px;padding:10px;text-align:center;z-index:2;pointer-events:none}
+#msg:empty{display:none}
 </style>
 </head>
 <body>
 <main>
-<h1>P2P競馬</h1>
-
 <section id="lobby">
-  <p>部屋を作って招待リンクを送ると、同じレースを一緒に観戦して賭けられます。コインは遊び用で、お金の価値はありません。</p>
-  <div class="row"><input id="name" maxlength="12" placeholder="あなたの名前"></div>
-  <div class="row"><button class="go" id="create">部屋を作る</button></div>
-  <div class="row"><input id="code" maxlength="6" placeholder="部屋コード"><button id="join">参加する</button></div>
+  <h1>メダル競馬</h1>
+  <input id="name" maxlength="8" placeholder="あなたの名前">
+  <button id="create">部屋を作る</button>
+  <input id="code" maxlength="6" placeholder="部屋コード">
+  <button id="join">参加する</button>
+  <p>コインは遊び用です。お金の価値はありません。</p>
 </section>
-<p id="msg" role="status"></p>
 
-<section id="game" hidden>
-  <div class="row"><b id="room"></b><button id="copy">招待リンクをコピー</button></div>
-  <h2 id="title"></h2>
-  <div id="track"></div>
-  <p id="result"></p>
-  <div class="table"><table id="entries"></table></div>
-  <div class="row" id="betbar">
-    <select id="bh" aria-label="馬"></select>
-    <select id="bk" aria-label="券種"><option value="win">単勝(1着)</option><option value="place">複勝(3着以内)</option></select>
-    <input id="amt" type="number" min="10" step="10" value="100" aria-label="賭けるコイン" style="width:100px">
-    <button id="bet">馬券を買う</button>
-  </div>
-  <div class="row"><button class="go" id="start" hidden>発走する</button><button class="go" id="next" hidden>次のレースへ</button></div>
-  <h2>参加者</h2>
-  <div class="table"><table id="players"></table></div>
-</section>
+<header class="game" hidden>
+  <div><div id="title"></div><button id="invite">招待リンク</button></div>
+  <b class="big" id="timer"></b>
+  <div>コイン <b class="big" id="coins"></b></div>
+</header>
+<div id="track" class="game" hidden></div>
+<div id="tabs" class="game" hidden><button data-t="w">単勝</button><button data-t="q">馬連</button><button data-t="e">馬単</button></div>
+<div id="grid" class="game" hidden></div>
+<div id="pick" class="game" hidden></div>
+<div id="bar" class="game" hidden><button data-a="1">1枚賭け</button><button data-a="10">10枚賭け</button></div>
+<div id="players" class="game" hidden></div>
 </main>
+<p id="msg" role="status"></p>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const PREFIX="p2pkeiba-v1-", DIST=1600, DT=0.1, SPEEDUP=4;
-const WAKU=[["#fff","#000"],["#222","#fff"],["#d7262e","#fff"],["#1e5fbf","#fff"],["#f5d416","#000"],["#1d8a45","#fff"],["#ee7a16","#000"],["#f29bb5","#000"]];
-const NAMES="アオイイナズマ,サクラハヤテ,ミナミノカゼ,ゴールドシラス,エノシマドリーム,ツキノワルツ,クロガネオー,ハナマルダッシュ,ヨアケノホシ,カミナリボーイ,シオサイロマン,マッハダイフク,ユキゲショウ,テンクウノツバサ".split(",");
+const PREFIX="p2pkeiba-v2-", N=6, DIST=1600, DT=0.1, SPEEDUP=4, BET_MS=30000, RESULT_MS=8000;
+const WAKU=[["#fff","#000"],["#222","#fff"],["#d7262e","#fff"],["#1e5fbf","#fff"],["#f5d416","#000"],["#1d8a45","#fff"]];
+const NAMES="イナズマ,ハヤテ,カゼノコ,シラス,ドリーム,ワルツ,クロガネ,ハナマル,アケボシ,カミナリ,シオサイ,ダイフク,コユキ,ツバサ".split(",");
 const STYLES=["逃げ","先行","差し","追込"];
-// 序盤・中盤・終盤の速度補正
-const PACE=[[1.045,1.0,0.965],[1.025,1.0,0.985],[0.985,1.0,1.02],[0.965,0.995,1.045]];
-
+const PACE=[[1.045,1,.965],[1.025,1,.985],[.985,1,1.02],[.965,.995,1.045]];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
-const badge=i=>`<i class="no" style="background:${WAKU[i][0]};color:${WAKU[i][1]}">${i+1}</i>`;
-const msg=t=>$("msg").textContent=t;
-const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
+const badge=i=>`<i class="no" style="background:${WAKU[i][0]};color:${WAKU[i][1]}">${+i+1}</i>`;
+let toast;
+function msg(t,keep){clearTimeout(toast);$("msg").textContent=t;if(t&&!keep)toast=setTimeout(()=>msg(""),2500)}
+const store=(s,k,v)=>{try{const st=window[s];if(v===undefined)return st.getItem(k);st.setItem(k,v)}catch{return null}};
 
-// シード付き乱数:同じシードなら全員の画面で同じ展開になる
+// ---- レース ----
 function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
-
 function makeHorses(){
   const pool=[...NAMES];
-  return WAKU.map(()=>({
-    name:pool.splice(Math.random()*pool.length|0,1)[0],
-    style:Math.random()*4|0,
-    speed:50+(Math.random()*50|0),
-    stamina:50+(Math.random()*50|0),
-    cond:Math.random()*3|0
-  }));
+  return WAKU.map(()=>({name:pool.splice(Math.random()*pool.length|0,1)[0],style:Math.random()*4|0,speed:50+(Math.random()*50|0),stamina:50+(Math.random()*50|0),cond:Math.random()*3|0}));
 }
-
 function simulate(horses,seed,record){
   const r=rng(seed);
   const hs=horses.map(h=>({h,x:0,t:0,form:1+(r()-.5)*.05+(h.cond-1)*.006,noise:0}));
   const frames=[];
   for(let step=1;hs.some(s=>!s.t);step++){
     for(const s of hs){
-      const p=s.x/DIST, h=s.h;
+      const p=s.x/DIST,h=s.h;
       s.noise=s.noise*.97+(r()-.5)*.12;
       let v=(16+h.speed*.012)*s.form*PACE[h.style][p<.33?0:p<.7?1:2]+s.noise;
       const limit=.55+h.stamina*.004;
       if(p>limit)v*=1-(p-limit)*.12;
       v*=Math.min(1,.6+step*DT*.15);
-      const nx=s.x+v*DT;
-      if(!s.t&&nx>=DIST)s.t=(step-1)*DT+(DIST-s.x)/v;
-      s.x=nx;
+      if(!s.t&&s.x+v*DT>=DIST)s.t=(step-1)*DT+(DIST-s.x)/v;
+      s.x+=v*DT;
     }
     if(record)frames.push(hs.map(s=>s.x));
   }
   const order=hs.map((s,i)=>i).sort((a,b)=>hs[a].t-hs[b].t);
-  return{order,times:hs.map(s=>s.t),frames};
+  return{order,frames};
 }
-
+// 券の種類ごとの組み合わせ。キーは "w:0" "q:0-1" "e:1-0"
+const ALL=[];
+for(let a=0;a<N;a++){
+  ALL.push("w:"+a);
+  for(let b=0;b<N;b++){if(a<b)ALL.push(`q:${a}-${b}`);if(a!==b)ALL.push(`e:${a}-${b}`)}
+}
+const hits=([a,b])=>["w:"+a,`q:${Math.min(a,b)}-${Math.max(a,b)}`,`e:${a}-${b}`];
 function makeOdds(horses){
-  const N=1500, win=Array(8).fill(1), place=Array(8).fill(3);
-  for(let i=0;i<N;i++){
-    const o=simulate(horses,newSeed()).order;
-    win[o[0]]++;
-    o.slice(0,3).forEach(j=>place[j]++);
-  }
-  const odds=(c,min)=>Math.round(Math.min(99.9,Math.max(min,.85*(N+8)/c))*10)/10;
-  return{win:win.map(c=>odds(c,1.1)),place:place.map(c=>odds(c,1))};
+  const TRIES=3000,count={};
+  for(let i=0;i<TRIES;i++)for(const k of hits(simulate(horses,newSeed()).order))count[k]=(count[k]||0)+1;
+  return Object.fromEntries(ALL.map(k=>[k,Math.round(Math.min(999,Math.max(1.1,.85*TRIES/((count[k]||0)+1)))*10)/10]));
 }
 
-// ---- 状態と通信(ホストが正とする) ----
-let peer, isHost=false, hostConn, S=null, myId="", code="";
-const conns=new Map();   // conn -> uid
-const members=new Map(); // uid -> player(ホストのみ)
-let uid=store("keiba-uid");
-if(!uid){uid=Math.random().toString(36).slice(2)+Date.now().toString(36);store("keiba-uid",uid)}
+// ---- 進行と通信(ホストが正) ----
+let peer,isHost=false,hostConn,H=null,S=null,me="",code="",timer;
+const conns=new Map(),members=new Map();
+let uid=store("sessionStorage","keiba-uid");
+if(!uid){uid=Math.random().toString(36).slice(2)+Date.now().toString(36);store("sessionStorage","keiba-uid",uid)}
 
 function newRace(no){
-  const horses=makeHorses();
-  for(const p of members.values()){p.bets=[];p.gain=null;if(p.coins<10)p.coins=100}
-  S={no,phase:"bet",horses,odds:makeOdds(horses),seed:null,raceStart:0};
+  const horses=makeHorses(),odds=makeOdds(horses);
+  for(const p of members.values()){p.bets={};p.gain=0;if(p.coins<1)p.coins=100}
+  H={no,phase:"bet",horses,odds,seed:null,start:0,until:Date.now()+BET_MS};
 }
 function addPlayer(id,name){
   let p=members.get(id);
-  if(!p){p={pid:"p"+members.size,coins:1000,bets:[],gain:null};members.set(id,p)}
-  p.name=String(name||"名無し").slice(0,12);p.online=true;
-  return p;
-}
-function snapshot(){
-  return{...S,elapsed:S.phase==="race"?Date.now()-S.raceStart:0,players:[...members.values()]};
+  if(!p){p={pid:"p"+members.size,coins:100,bets:{},gain:0};members.set(id,p)}
+  p.name=String(name||"名無し").slice(0,8);p.online=true;
 }
 function broadcast(){
-  const s=snapshot();
+  const now=Date.now();
+  const s={...H,left:H.until-now,elapsed:now-H.start,players:[...members.values()]};
   for(const [c,id] of conns)if(c.open)c.send({type:"state",s,you:members.get(id).pid});
-  render(structuredClone(s),members.get(uid).pid);
+  show(structuredClone(s),members.get(uid).pid);
 }
-function placeBet(id,b){
-  const p=members.get(id), h=b.horse, a=b.amount;
-  if(!p||S.phase!=="bet"||!Number.isInteger(h)||h<0||h>7||!["win","place"].includes(b.kind)||!Number.isInteger(a)||a<10||a>p.coins||p.bets.length>=16)return;
-  p.coins-=a;
-  p.bets.push({horse:h,kind:b.kind,amount:a,odds:S.odds[b.kind][h]});
+function placeBet(id,key,amount){
+  const p=members.get(id);
+  if(!p||H.phase!=="bet"||Date.now()>=H.until||![1,10].includes(amount)||!ALL.includes(key)||p.coins<amount)return;
+  p.coins-=amount;p.bets[key]=(p.bets[key]||0)+amount;
   broadcast();
 }
-function startRace(){
-  if(S.phase!=="bet")return;
-  S.phase="race";S.seed=newSeed();S.raceStart=Date.now();
-  const {order,times}=simulate(S.horses,S.seed);
-  broadcast();
-  setTimeout(()=>{
+function advance(){
+  if(!H||Date.now()<H.until)return;
+  if(H.phase==="bet"){
+    H.phase="race";H.seed=newSeed();H.start=Date.now();
+    H.until=H.start+simulate(H.horses,H.seed,true).frames.length*DT*1000/SPEEDUP+500;
+  }else if(H.phase==="race"){
+    const win=hits(simulate(H.horses,H.seed).order);
     for(const p of members.values()){
-      p.gain=p.bets.reduce((sum,b)=>{
-        const hit=order.slice(0,b.kind==="win"?1:3).includes(b.horse);
-        return sum+(hit?Math.floor(b.amount*b.odds):0);
-      },0);
+      p.gain=win.reduce((sum,k)=>sum+Math.floor((p.bets[k]||0)*H.odds[k]+1e-9),0);
       p.coins+=p.gain;
     }
-    S.phase="result";broadcast();
-  },Math.max(...times)*1000/SPEEDUP+500);
+    H.phase="result";H.until=Date.now()+RESULT_MS;
+  }else newRace(H.no+1);
+  broadcast();
 }
 
+// ---- 接続 ----
+const myName=()=>{const n=$("name").value.trim()||"名無し";store("localStorage","keiba-name",n);return n};
+const lock=v=>$("create").disabled=$("join").disabled=v;
+function fail(text){clearTimeout(timer);hostConn=null;lock(false);peer?.destroy();msg(text,true)}
+window.addEventListener("error",e=>msg("エラーが発生しました: "+e.message,true));
 function enter(room){
-  code=room;
-  $("lobby").hidden=true;$("game").hidden=false;
-  $("room").textContent="部屋コード "+code;
+  code=room;$("lobby").hidden=true;
+  document.querySelectorAll(".game").forEach(e=>e.hidden=false);
   msg("");
 }
-const myName=()=>{const n=$("name").value.trim()||"名無し";store("keiba-name",n);return n};
-const lock=v=>$("create").disabled=$("join").disabled=v;
-let timer;
-function fail(text){clearTimeout(timer);hostConn=null;lock(false);peer?.destroy();msg(text)}
-window.addEventListener("error",e=>msg("エラーが発生しました: "+e.message));
-
 $("create").onclick=()=>{
-  lock(true);msg("部屋を準備しています…");
+  lock(true);msg("部屋を準備しています…",true);
   const room=Array.from({length:6},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.random()*32|0]).join("");
   peer=new Peer(PREFIX+room);
   peer.on("open",()=>{
-    if(S)return;
+    if(H)return;
     isHost=true;addPlayer(uid,myName());newRace(1);enter(room);broadcast();
+    setInterval(advance,250);
   });
   peer.on("connection",c=>{
     c.on("data",d=>{
-      if(d?.type==="join"&&typeof d.uid==="string"&&d.uid!==uid&&(members.has(d.uid)||members.size<20)){
-        conns.set(c,d.uid);addPlayer(d.uid,d.name);broadcast();
-      }else if(d?.type==="bet"&&conns.has(c))placeBet(conns.get(c),d);
+      if(d?.type==="join"&&typeof d.uid==="string"&&H){
+        const id=d.uid===uid?d.uid+"-"+c.peer:d.uid;
+        if(!members.has(id)&&members.size>=20)return;
+        conns.set(c,id);addPlayer(id,d.name);broadcast();
+      }else if(d?.type==="bet"&&conns.has(c))placeBet(conns.get(c),d.key,d.amount);
     });
     c.on("close",()=>{
       const id=conns.get(c);conns.delete(c);
@@ -207,87 +205,90 @@ $("create").onclick=()=>{
     });
   });
   peer.on("disconnected",()=>{if(!peer.destroyed)peer.reconnect()});
-  peer.on("error",e=>S?msg("通信エラー: "+e.type):fail("部屋を作れませんでした("+e.type+")。もう一度お試しください。"));
+  peer.on("error",e=>H?msg("通信エラー: "+e.type):fail("部屋を作れませんでした("+e.type+")"));
 };
-
 $("join").onclick=()=>{
   const room=$("code").value.trim().toUpperCase();
-  if(room.length!==6)return msg("6文字の部屋コードを入力してください。");
-  lock(true);msg("接続しています…");
+  if(room.length!==6)return msg("6文字の部屋コードを入力してください");
+  lock(true);msg("接続しています…",true);
   clearTimeout(timer);
-  let step="仲介サーバーに接続できません";
-  timer=setTimeout(()=>fail(step+"。ホストがこのページを画面に表示したままか確認して、もう一度「参加する」を押してください。別の回線(Wi-Fiとモバイル回線の切り替え)も試してください。"),20000);
+  timer=setTimeout(()=>fail("接続できません。ホストの画面と部屋コード、回線を確認して、もう一度お試しください"),20000);
   peer=new Peer();
   peer.on("open",()=>{
     if(hostConn)return;
-    step="ホストと直接通信できません";
-    msg("ホストに接続しています…");
     hostConn=peer.connect(PREFIX+room,{reliable:true});
-    hostConn.on("open",()=>{step="ホストから応答がありません";msg("ホストの応答を待っています…");hostConn.send({type:"join",uid,name:myName()})});
+    hostConn.on("open",()=>hostConn.send({type:"join",uid,name:myName()}));
     hostConn.on("data",d=>{
       if(d?.type!=="state")return;
       clearTimeout(timer);
-      if($("game").hidden)enter(room);
-      render(d.s,d.you);
+      if(!S)enter(room);
+      show(d.s,d.you);
     });
-    hostConn.on("close",()=>{if(S)msg("ホストとの接続が切れました。ページを再読み込みしてください。");if(S)$("bet").disabled=true});
+    hostConn.on("close",()=>{if(S){S.lost=true;draw();msg("ホストとの接続が切れました。再読み込みしてください",true)}});
   });
-  peer.on("error",e=>S?msg("通信エラー: "+e.type):(fail("接続できませんでした。部屋コードとホストの画面を確認してください("+e.type+")。")));
+  peer.on("error",e=>S?msg("通信エラー: "+e.type):fail("接続できませんでした("+e.type+")"));
 };
 
 // ---- 画面 ----
-let shown="", raf=0;
-function render(s,you){
-  S=isHost?S:s;myId=you;
-  const me=s.players.find(p=>p.pid===you);
-  const res=s.seed===null?null:simulate(s.horses,s.seed,true);
-  $("title").textContent=`第${s.no}レース 芝${DIST}m `+({bet:"投票受付中",race:"レース中",result:"確定"})[s.phase];
-  $("entries").innerHTML="<tr><th>馬<th>脚質<th>調子<th>速さ<th>体力<th>単勝<th>複勝"+s.horses.map((h,i)=>
-    `<tr><td>${badge(i)} ${esc(h.name)}<td>${STYLES[h.style]}<td>${["△","○","◎"][h.cond]}<td class="num">${h.speed}<td class="num">${h.stamina}<td class="num">${s.odds.win[i].toFixed(1)}<td class="num">${s.odds.place[i].toFixed(1)}`).join("");
-  $("players").innerHTML="<tr><th>名前<th>コイン<th>馬券"+[...s.players].sort((a,b)=>b.coins-a.coins).map(p=>
-    `<tr><td>${esc(p.name)}${p.pid===you?"(自分)":""}${p.online?"":"(離席)"}<td class="num">${p.coins}${s.phase==="result"&&p.gain?` (払戻 ${p.gain})`:""}<td>${p.bets.map(b=>`${b.kind==="win"?"単":"複"}${b.horse+1}番 ${b.amount}`).join("、")}`).join("");
+let tab="w",sel=null,shown="",raf=0,deadline=0;
+const label=k=>{const [t,c]=k.split(":");return{w:"単勝",q:"馬連",e:"馬単"}[t]+" "+c.split("-").map(i=>+i+1).join(t==="e"?"→":"-")};
+function draw(){
+  const p=S.players.find(p=>p.pid===me),open=S.phase==="bet"&&!S.lost;
+  $("coins").textContent=p.coins;
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
+  $("grid").style.gridTemplateColumns=`repeat(${tab==="w"?3:5},1fr)`;
+  $("grid").innerHTML=ALL.filter(k=>k[0]===tab).map(k=>{
+    const ids=k.slice(2).split("-"),h=S.horses[ids[0]],bet=p.bets[k];
+    const head=tab==="w"?`${badge(ids[0])} ${esc(h.name)}<br>${STYLES[h.style]} 調子${["△","○","◎"][h.cond]}`:ids.map(badge).join(tab==="e"?"→":"-");
+    return`<button data-k="${k}" class="${k===sel?"on":""} ${bet?"has":""}">${head}<em>${S.odds[k]}倍${bet?` ●${bet}`:""}</em></button>`;
+  }).join("");
+  $("pick").textContent=!open?"投票は締め切りました":sel?`${label(sel)} を選択中(${S.odds[sel]}倍)`:"買いたい馬券をタップ → 下のボタンで賭ける";
+  document.querySelectorAll("#bar button").forEach(b=>b.disabled=!open||!sel||p.coins<+b.dataset.a);
+  $("players").innerHTML=[...S.players].sort((a,b)=>b.coins-a.coins).map((q,i)=>`<span>${i+1}位 ${esc(q.name)}${q.pid===me?"★":""} ${q.coins}枚${q.online?"":"(離席)"}</span>`).join("");
+}
+function show(s,you){
+  S=s;me=you;
+  deadline=performance.now()+s.left;
   const key=s.no+":"+s.phase;
   if(key!==shown){
     shown=key;cancelAnimationFrame(raf);
-    $("track").innerHTML=s.horses.map((h,i)=>`<div class="lane"><div class="horse">${badge(i)}<span>🏇</span></div></div>`).join("");
-    $("bh").innerHTML=s.horses.map((h,i)=>`<option value="${i}">${i+1} ${esc(h.name)}</option>`).join("");
-    $("result").textContent="";
-    const move=xs=>document.querySelectorAll(".horse").forEach((el,i)=>el.style.left=Math.min(1,xs[i]/DIST)*100+"%");
+    if(s.phase==="bet")sel=null;
+    $("title").textContent=`第${s.no}R `+({bet:"投票受付中",race:"レース中",result:"結果"})[s.phase];
+    $("track").innerHTML=s.horses.map((h,i)=>`<div class="lane"><small>${esc(h.name)}</small><div class="horse">${badge(i)}<span>🏇</span></div></div>`).join("");
+    const res=s.seed===null?null:simulate(s.horses,s.seed,true);
+    const move=xs=>document.querySelectorAll(".horse").forEach((el,i)=>{const p=Math.min(1,xs[i]/DIST);el.style.left=`calc(${p*100}% - ${p*40}px)`});
     if(s.phase==="race"){
       const t0=performance.now()-s.elapsed;
       const tick=now=>{
-        const f=Math.max(0,(now-t0)/1000*SPEEDUP/DT), i=Math.min(f|0,res.frames.length-1);
-        const a=res.frames[i], b=res.frames[i+1]||a;
+        const f=Math.max(0,(now-t0)/1000*SPEEDUP/DT),i=Math.min(f|0,res.frames.length-1);
+        const a=res.frames[i],b=res.frames[i+1]||a;
         move(a.map((x,j)=>x+(b[j]-x)*(f%1)));
         if(i<res.frames.length-1)raf=requestAnimationFrame(tick);
       };
       raf=requestAnimationFrame(tick);
     }else if(res){
-      move(Array(8).fill(DIST));
-      $("result").textContent=res.order.map((i,n)=>`${n+1}着 ${i+1}番 ${s.horses[i].name} (${res.times[i].toFixed(1)}秒)`).slice(0,3).join(" / ");
+      move(Array(N).fill(DIST));
+      const p=s.players.find(p=>p.pid===you);
+      $("track").insertAdjacentHTML("beforeend",`<div id="result">${res.order.slice(0,3).map((i,n)=>`<div>${n+1}着 ${badge(i)} ${esc(s.horses[i].name)}</div>`).join("")}<div class="big" style="color:var(--gold)">${p.gain?`払戻 ${p.gain}枚!`:Object.keys(p.bets).length?"はずれ":""}</div></div>`);
     }
   }
-  $("bet").disabled=s.phase!=="bet"||!me||me.coins<10;
-  $("start").hidden=!(isHost&&s.phase==="bet");
-  $("next").hidden=!(isHost&&s.phase==="result");
+  draw();
 }
-
-$("bet").onclick=()=>{
-  const b={type:"bet",horse:+$("bh").value,kind:$("bk").value,amount:+$("amt").value};
-  const me=(isHost?members.get(uid):null);
-  if(!Number.isInteger(b.amount)||b.amount<10||(me&&b.amount>me.coins))return msg("10以上、所持コイン以下の整数を入力してください。");
-  msg("");
-  isHost?placeBet(uid,b):hostConn.send(b);
+setInterval(()=>{if(S)$("timer").textContent=S.phase==="bet"?Math.max(0,Math.ceil((deadline-performance.now())/1000))+"秒":S.phase==="race"?"GO!":"確定"},200);
+$("tabs").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;sel=null;draw()}};
+$("grid").onclick=e=>{const b=e.target.closest("button");if(b){sel=b.dataset.k;draw()}};
+$("bar").onclick=e=>{
+  const amount=+e.target.dataset.a;
+  if(!amount||!sel)return;
+  isHost?placeBet(uid,sel,amount):hostConn.send({type:"bet",key:sel,amount});
 };
-$("start").onclick=startRace;
-$("next").onclick=()=>{newRace(S.no+1);broadcast()};
-$("copy").onclick=()=>{
+$("invite").onclick=()=>{
   const url=location.origin+location.pathname+"?room="+code;
-  navigator.clipboard.writeText(url).then(()=>msg("招待リンクをコピーしました。"),()=>msg(url));
+  navigator.clipboard.writeText(url).then(()=>msg("コピーしました(部屋コード "+code+")"),()=>msg(url,true));
 };
-$("name").value=store("keiba-name")||"";
+$("name").value=store("localStorage","keiba-name")||"";
 $("code").value=new URLSearchParams(location.search).get("room")||"";
-if(!window.Peer){lock(true);msg("通信ライブラリを読み込めませんでした。再読み込みしてください。")}
+if(!window.Peer){lock(true);msg("通信ライブラリを読み込めません。再読み込みしてください",true)}
 </script>
 </body>
 </html>
