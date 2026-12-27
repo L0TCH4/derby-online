@@ -298,9 +298,9 @@ function draw(){
 // 脚質ごとの見た目: 毛色、たてがみ、体の太さ、呼び名
 const LOOK=[["#d2691e","#ffd98a",.65,.8,.72,6,-1],["#80401c","#140c08",1,1,1,10,0],["#c3c9d3","#f4f4f4",.8,1.35,.82,8,8],["#2b2730","#050505",1.55,1.12,.8,18,2]];
 const BUILD=["小柄で短足","標準体型","胴長で低姿勢","巨体で筋肉質"];
-const cv=$("cv"),g=cv.getContext("2d");
+const cv=$("cv"),g=cv.getContext("2d",{willReadFrequently:true}); // GPU描画を避ける(モバイルFirefoxの描画崩れ対策)
 let res=null,t0=0;
-const dot=(x,y,rx,ry,c,a=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,a,0,7);g.fill()};
+const dot=(x,y,rx,ry,c,a=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,a,0,Math.PI*2);g.fill()};
 const line=(pts,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.lineCap=g.lineJoin="round";g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()};
 const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
 const text=(t,x,y,size,c="#fff",align="center")=>{g.font=size+"px DotGothic16,monospace";g.textAlign=align;g.lineWidth=3;g.strokeStyle="#000";g.strokeText(t,x,y);g.fillStyle=c;g.fillText(t,x,y)};
@@ -390,7 +390,7 @@ $("view").onclick=()=>over=!over;
 function frame(now){
   requestAnimationFrame(frame);
   if(!S)return;
-  const W=cv.clientWidth,Ht=cv.clientHeight,d=devicePixelRatio||1,D=S.dist;
+  const W=cv.clientWidth,Ht=cv.clientHeight,d=Math.min(2,devicePixelRatio||1),D=S.dist;
   if(cv.width!==Math.round(W*d)||cv.height!==Math.round(Ht*d)){cv.width=Math.round(W*d);cv.height=Math.round(Ht*d)}
   g.setTransform(d,0,0,d,0,0);
   const bet=S.phase==="bet",label=over?(bet?"パドックを見る":"横から見る"):(bet?"コースを見る":"上から見る");
