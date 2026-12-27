@@ -66,6 +66,7 @@ main.racing #track{flex:1}
 #carrot{display:flex;gap:5px;align-items:center;justify-content:center;flex:none;font-size:12px}
 #carrot button{flex:1;max-width:70px;padding:7px 0;font-size:18px;background:#c65a00}
 main:not(.racing) #mine,main:not(.racing) #carrot{display:none}
+#sound{margin-left:4px;padding:3px 8px;font-size:12px}
 </style>
 </head>
 <body>
@@ -99,11 +100,11 @@ main:not(.racing) #mine,main:not(.racing) #carrot{display:none}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const PREFIX="p2pkeiba-v5-", N=6, DIST=1600, DT=0.1, SPEEDUP=3, BET_MS=30000, RESULT_MS=8000;
+const PREFIX="p2pkeiba-v6-", N=6, DIST=1600, DT=0.1, SPEEDUP=3, BET_MS=30000, RESULT_MS=8000;
 const WAKU=[["#fff","#000"],["#222","#fff"],["#d7262e","#fff"],["#1e5fbf","#fff"],["#f5d416","#000"],["#1d8a45","#fff"]];
 const NAMES="オカネガホシイ,ハシリタクナイ,ゲツヨウビイヤダ,ネボウシマシタ,ヤキニクタベタイ,ソレハナイデショ,マダアワテルナ,テイジデカエル,ニドネダイスキ,オナカペコペコ,サイフガカラッポ,ホンキダスアシタ,タマゴカケゴハン,カレーハノミモノ,ワリカンデイイ,ウマナミノネムケ".split(",");
 const STYLES=["逃げ","先行","差し","追込"];
-const PACE=[[1.09,.995,.93],[1.045,1,.97],[.96,1,1.05],[.92,.99,1.11]];
+const PACE=[[1.06,.997,.95],[1.03,1,.98],[.975,1,1.033],[.95,.995,1.07]];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const badge=i=>`<i class="no" style="background:${WAKU[i][0]};color:${WAKU[i][1]}">${+i+1}</i>`;
 let toast;
@@ -118,12 +119,12 @@ const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 function makeHorses(){
   const pool=[...NAMES];
   // 能力に段差をつけて、強い馬と弱い馬をはっきりさせる
-  const speeds=[92,82,73,65,57,50].sort(()=>Math.random()-.5);
-  return WAKU.map((_,i)=>({name:pool.splice(Math.random()*pool.length|0,1)[0],style:Math.random()*4|0,speed:speeds[i]+(Math.random()*7|0)-3,stamina:50+(Math.random()*50|0),cond:Math.random()*3|0}));
+  const speeds=[76,74,72,70,68,66].sort(()=>Math.random()-.5);
+  return WAKU.map((_,i)=>({name:pool.splice(Math.random()*pool.length|0,1)[0],style:Math.random()*4|0,speed:speeds[i]+(Math.random()*7|0)-3,stamina:70+(Math.random()*16|0),cond:Math.random()*3|0}));
 }
 function simulate(horses,seed,record,dist,carrots=[]){
   const r=rng(seed);
-  const hs=horses.map((h,j)=>({h,j,x:0,t:0,form:1+(r()-.5)*.05+(h.cond-1)*.012,noise:0}));
+  const hs=horses.map((h,j)=>({h,j,x:0,t:0,form:1+(r()-.5)*.09+(h.cond-1)*.006,noise:0}));
   const frames=[];
   for(let step=1;hs.some(s=>!s.t);step++){
     for(const s of hs){
@@ -159,7 +160,7 @@ function makeOdds(horses,dist){
     const [t,c]=k.split(":"),[a,b]=c.split("-").map(Number);
     const theory=t==="w"?win[a]:t==="e"?ex(a,b):ex(a,b)+ex(b,a);
     const p=((count[k]||0)+PRIOR*theory)/(TRIES+PRIOR);
-    const [min,max]={w:[1.2,30],q:[1.5,80],e:[2,150]}[t];
+    const [min,max]={w:[1.5,15],q:[1.5,80],e:[2,150]}[t];
     return[k,Math.round(Math.min(max,Math.max(min,.85/p))*10)/10];
   }));
 }
@@ -298,7 +299,7 @@ function draw(){
 // ---- 描画 ----
 // 脚質ごとの見た目: 毛色、たてがみ、体の太さ、呼び名
 const LOOK=[["#d2691e","#ffd98a",.65,.8,1.35,6,-3],["#80401c","#140c08",1,1,1,10,0],["#c3c9d3","#f4f4f4",.8,1.35,.82,8,8],["#2b2730","#050505",1.55,1.12,.8,18,2]];
-const BUILD=["細身で脚長","標準体型","胴長で低姿勢","巨体で筋肉質"];
+const BUILD=["小柄で細身","標準体型","胴長で低姿勢","巨体で筋肉質"];
 const cv=$("cv"),g=cv.getContext("2d");
 let res=null,t0=0;
 const dot=(x,y,rx,ry,c,a=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,a,0,7);g.fill()};
@@ -308,6 +309,7 @@ const text=(t,x,y,size,c="#fff",align="center")=>{g.font=size+"px DotGothic16,mo
 // (x,y)は足元の中央。kは大きさ、phは脚の運び
 function horse(x,y,k,type,n,ph,run){
   const [coat,mane,w,len,lh,neck,droop]=LOOK[type];
+  if(type===0)k*=.72; // 逃げは小柄
   g.save();g.translate(x,y);g.scale(k,k);
   dot(0,0,24*len,3,"#0005");
   const bob=run?Math.sin(ph*6.283)*2.5:0,cy=-24*lh-3;
@@ -484,6 +486,95 @@ $("invite").onclick=()=>{
 $("name").value=store("localStorage","keiba-name")||"";
 $("code").value=new URLSearchParams(location.search).get("room")||"";
 if(!window.Peer){lock(true);msg("通信ライブラリを読み込めません。再読み込みしてください",true)}
+</script>
+<script>
+"use strict";
+// ---- 効果音(Web Audioで合成) ----
+let ac=null,noise=null,muted=store("localStorage","keiba-mute")==="1";
+function unlock(){
+  const A=window.AudioContext||window.webkitAudioContext;
+  if(!A)return;
+  if(!ac){
+    ac=new A();
+    noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
+    const d=noise.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  }
+  if(ac.state!=="running")ac.resume();
+}
+document.addEventListener("pointerdown",unlock);
+document.addEventListener("touchend",unlock);
+const ready=()=>ac&&!muted&&ac.state==="running"&&!document.hidden;
+function env(src,at,len,vol){
+  const gain=ac.createGain(),t=ac.currentTime+at;
+  gain.gain.setValueAtTime(vol,t);gain.gain.exponentialRampToValueAtTime(.001,t+len);
+  src.connect(gain).connect(ac.destination);src.start(t);src.stop(t+len);
+}
+function tone(f,at=0,len=.1,type="square",vol=.08,to){
+  if(!ready())return;
+  const o=ac.createOscillator(),t=ac.currentTime+at;
+  o.type=type;o.frequency.setValueAtTime(f,t);
+  if(to)o.frequency.exponentialRampToValueAtTime(to,t+len);
+  env(o,at,len,vol);
+}
+function hiss(freq,at=0,len=.05,vol=.2){
+  if(!ready())return;
+  const src=ac.createBufferSource(),filter=ac.createBiquadFilter();
+  src.buffer=noise;filter.type="bandpass";filter.frequency.value=freq;
+  src.connect(filter);
+  const gain=ac.createGain(),t=ac.currentTime+at;
+  gain.gain.setValueAtTime(vol,t);gain.gain.exponentialRampToValueAtTime(.001,t+len);
+  filter.connect(gain).connect(ac.destination);
+  src.start(t,Math.random()*.3);src.stop(t+len);
+}
+const seq=(notes,step,type,vol)=>notes.forEach((f,i)=>f&&tone(f,i*step,step*1.6,type,vol));
+const SFX={
+  tap:()=>tone(660,0,.05),
+  coin:()=>{tone(988,0,.07);tone(1319,.07,.25)},
+  open:()=>seq([523,659,784],.09),
+  start:()=>{seq([392,523,659,523,659,784,0,784],.11,"sawtooth",.07);hiss(900,.95,.3,.5);tone(1200,.95,.3)},
+  carrot:()=>{hiss(2500,0,.08,.5);hiss(1800,.12,.1,.5);tone(300,.2,.3,"triangle",.2,900)},
+  goal:()=>{tone(2300,0,.15,"square",.06);tone(2300,.2,.5,"square",.06);hiss(1000,0,1.4,.25)},
+  win:()=>{seq([523,659,784,1047,784,1047],.12,"square",.09);for(let i=0;i<10;i++)tone(1500+i%3*250,.8+i*.07,.1,"triangle",.1)},
+  lose:()=>seq([392,370,349,262],.22,"triangle",.15)
+};
+// 画面の状態を見て鳴らす
+let last={key:"",bets:0,carrots:0,sec:0,goal:false},beat=0;
+setInterval(()=>{
+  if(!S)return;
+  const p=S.players.find(p=>p.pid===me);
+  const key=S.no+":"+S.phase,bets=Object.values(p.bets).reduce((a,b)=>a+b,0);
+  if(key!==last.key){
+    if(S.phase==="bet")SFX.open();
+    else if(S.phase==="race"){if(S.elapsed<2000)SFX.start()}
+    else if(bets)(p.gain?SFX.win:SFX.lose)();
+    last={key,bets,carrots:S.carrots.length,sec:0,goal:false};
+  }
+  if(bets>last.bets)SFX.coin();
+  if(S.carrots.length>last.carrots)SFX.carrot();
+  last.bets=bets;last.carrots=S.carrots.length;
+  if(S.phase==="bet"){
+    const sec=Math.ceil((deadline-performance.now())/1000);
+    if(sec!==last.sec&&sec>0&&sec<=5)tone(sec===1?1320:880,0,.12);
+    last.sec=sec;
+  }else if(S.phase==="race"&&res){
+    const t=(performance.now()-t0)/1000*SPEEDUP,first=res.times[res.order[0]];
+    if(t>=first&&!last.goal){last.goal=true;if(t<first+6)SFX.goal()}
+    // ひづめの音。直線に入ると速くなり、歓声が混じる
+    const final=t>first*.75&&t<first;
+    if(t>3&&t<Math.max(...res.times)&&++beat%(final?2:3)===0){
+      [0,.07,.13].forEach(d=>{hiss(220,d,.06,final?.9:.6);tone(90,d,.05,"sine",.15,50)});
+      if(final)hiss(1200,0,.3,.08);
+    }
+  }
+},100);
+// 音のオン・オフ
+const sb=document.createElement("button");
+sb.id="sound";
+const paint=()=>sb.textContent=muted?"🔇":"🔊";
+sb.onclick=()=>{muted=!muted;store("localStorage","keiba-mute",muted?"1":"0");paint();unlock();SFX.tap()};
+paint();$("invite").after(sb);
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b!==sb&&!b.disabled)SFX.tap()},true);
 </script>
 </body>
 </html>
