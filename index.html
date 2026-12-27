@@ -433,6 +433,12 @@ function frame(now){
   text(left?`残り${left}m`:"ゴール",W-6,19,16,"#ffd60a","right");
   const say=!left?`${nm(one)} 1着でゴール!`:fed!==undefined?`${nm(fed)}がにんじんで加速!`:sec<3?`${D}m スタート!`:at(D,lead).turn?`コーナーを回る!先頭は${one+1}番`:left<300?`直線!${nm(one)}先頭!`:`先頭は${nm(one)}`;
   text(say,W/2,40,12);
+  // いまの順位のまま決まると払戻がある場合に表示(レース後半のみ)
+  if(S.phase==="race"&&lead>=D*.6){
+    const bets=S.players.find(p=>p.pid===me).bets;
+    const pay=hits(rank).reduce((sum,k)=>sum+Math.floor((bets[k]||0)*S.odds[k]+1e-9),0);
+    if(pay)text(`WIN CHANCE ${pay}枚`,W/2,Ht*.34,Math.min(28,W/13),Math.floor(now/200)%2?"#ffd60a":"#ff2e93");
+  }
 }
 requestAnimationFrame(frame);
 const margin=s=>s<.02?"ハナ":s<.05?"クビ":(s*17/2.4).toFixed(1)+"馬身";
