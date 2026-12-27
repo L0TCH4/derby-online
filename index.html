@@ -298,8 +298,8 @@ function draw(){
 }
 // ---- 描画 ----
 // 脚質ごとの見た目: 毛色、たてがみ、体の太さ、呼び名
-const LOOK=[["#d2691e","#ffd98a",.65,.8,1.35,6,-3],["#80401c","#140c08",1,1,1,10,0],["#c3c9d3","#f4f4f4",.8,1.35,.82,8,8],["#2b2730","#050505",1.55,1.12,.8,18,2]];
-const BUILD=["小柄で細身","標準体型","胴長で低姿勢","巨体で筋肉質"];
+const LOOK=[["#d2691e","#ffd98a",.65,.8,.72,6,-1],["#80401c","#140c08",1,1,1,10,0],["#c3c9d3","#f4f4f4",.8,1.35,.82,8,8],["#2b2730","#050505",1.55,1.12,.8,18,2]];
+const BUILD=["小柄で短足","標準体型","胴長で低姿勢","巨体で筋肉質"];
 const cv=$("cv"),g=cv.getContext("2d");
 let res=null,t0=0;
 const dot=(x,y,rx,ry,c,a=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,a,0,7);g.fill()};
@@ -452,7 +452,7 @@ function show(s,you){
     const r=$("result");r.hidden=s.phase!=="result";
     if(s.phase==="result"){
       const p=s.players.find(p=>p.pid===you);
-      r.innerHTML=res.order.slice(0,3).map((i,n)=>`<div>${n+1}着 ${badge(i)} ${esc(s.horses[i].name)} ${n?margin(res.times[i]-res.times[res.order[n-1]]):""}</div>`).join("")+`<div class="big" style="color:var(--gold)">${p.gain?`払戻 ${p.gain}枚!`:Object.keys(p.bets).length?"はずれ":""}</div>`;
+      r.innerHTML=res.order.slice(0,3).map((i,n)=>`<div>${n+1}着 ${badge(i)} ${esc(s.horses[i].name)} ${n?margin(res.times[i]-res.times[res.order[n-1]]):""}<br><span style="color:var(--cyan);font-size:${n?12:18}px">${1+s.horses.filter((_,j)=>s.odds["w:"+j]<s.odds["w:"+i]).length}番人気 単勝${s.odds["w:"+i]}倍</span></div>`).join("")+`<div class="big" style="color:var(--gold)">${p.gain?`払戻 ${p.gain}枚!`:Object.keys(p.bets).length?"はずれ":""}</div>`;
     }
   }
   draw();
