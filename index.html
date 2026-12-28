@@ -261,6 +261,7 @@ $("create").onclick=()=>{
     setInterval(advance,250);
   });
   peer.on("connection",c=>{
+    msg("参加者からの接続要求が届きました");
     c.on("data",d=>{
       if(d?.type==="join"&&typeof d.uid==="string"&&H){
         const id=d.uid===uid?d.uid+"-"+c.peer:d.uid;
@@ -283,12 +284,14 @@ $("join").onclick=()=>{
   if(room.length!==6)return msg("6文字の部屋コードを入力してください");
   lock(true);msg("接続しています…",true);
   clearTimeout(timer);
-  timer=setTimeout(()=>fail("接続できません。ホストの画面と部屋コード、回線を確認して、もう一度お試しください"),20000);
+  let step="①仲介サーバーに接続できません";
+  timer=setTimeout(()=>fail(`接続できません: ${step}(通信状態: ${hostConn?.peerConnection?.iceConnectionState||"未開始"})`),20000);
   peer=new Peer();
   peer.on("open",()=>{
     if(hostConn)return;
+    step="②ホストと直接通信できません";
     hostConn=peer.connect(PREFIX+room,{reliable:true});
-    hostConn.on("open",()=>hostConn.send({type:"join",uid,name:myName()}));
+    hostConn.on("open",()=>{step="③ホストから応答がありません";hostConn.send({type:"join",uid,name:myName()})});
     hostConn.on("data",d=>{
       if(d?.type!=="state")return;
       clearTimeout(timer);
