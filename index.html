@@ -493,23 +493,28 @@ function frame(now){
     rect(0,0,W,top,sky);rect(0,top*.45,W,top*.55,"#5b5f77");
     const off=cam*m*.3+at(D,lead).a*200;
     for(let c=Math.floor(off/7);c*7-off<W;c++)for(let r=0;r<4;r++)dot(c*7-off+(r%2)*3,top*.55+r*top*.1,2,2.4,["#f66","#fd5","#6cf","#eee","#7d7"][Math.abs(c*7+r*3)%5]);
-    rect(0,top,W,Ht-top,"#2f9a4c");
-    for(let s=Math.floor(cam/10)*10;s<cam+span;s+=10)if(s/10%2===0)rect(sx(s),top,10*m,Ht-top,"#278640");
-    rect(0,top+2,W,3,"#fff");
-    for(let s=Math.floor(cam/5)*5;s<cam+span;s+=5)rect(sx(s),top+2,2,12,"#fff");
-    for(let s=200;s<D;s+=200){const x=sx(D-s);if(x>-30&&x<W+30){rect(x,top-22,3,26,"#fff");text(s,x,top-24,12,"#ffd60a")}}
+    // コーナーでは芝と柵が弧を描く。turnは0(直線)から1(コーナー)へなめらかに変わる
+    let turn=0;for(let o=-60;o<=20;o+=10)turn+=at(D,lead+o).turn/9;
+    const amp=turn*Math.min(48,Ht*.14),bend=x=>-amp*(x/W*2-1)**2,tilt=x=>Math.atan(-amp*(x/W*2-1)*4/W);
+    const band=(x1,x2,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(x1,Ht);for(let j=0;j<=8;j++){const x=x1+(x2-x1)*j/8;g.lineTo(x,top+bend(x))}g.lineTo(x2,Ht);g.fill()};
+    band(0,W,"#2f9a4c");
+    for(let s=Math.floor(cam/10)*10;s<cam+span;s+=10)if(s/10%2===0)band(sx(s),sx(s+10),"#278640");
+    line(Array.from({length:25},(_,j)=>[W*j/24,top+3+bend(W*j/24)]),"#fff",3);
+    for(let s=Math.floor(cam/5)*5;s<cam+span;s+=5)rect(sx(s),top+2+bend(sx(s)),2,12,"#fff");
+    for(let s=200;s<D;s+=200){const x=sx(D-s);if(x>-30&&x<W+30){const t=top+bend(x);rect(x,t-22,3,26,"#fff");text(s,x,t-24,12,"#ffd60a")}}
     const gx=sx(D);
     if(gx<W+20){for(let y=top;y<Ht;y+=7)rect(gx+((y-top)/7%2|0)*4,y,4,7,"#fff");rect(gx,top-36,4,40,"#d7262e");text("GOAL",gx,top-38,13,"#ffd60a")}
     const k=Math.min((Ht-top)/150,W/300,1.25);
     S.horses.forEach((h,n)=>{
-      const y=top+18+(Ht-top-30)*(n+.5)/6,x=sx(xs[n]),p=xs[n]/D;
+      const x=sx(xs[n]),p=xs[n]/D,y=top+18+(Ht-top-30)*(n+.5)/6+bend(x);
       if(x<8){text(`◀${n+1}番 ${Math.round(lead-xs[n])}m後ろ`,4,y-8,11,"#fff","left");return}
       const moving=sec>0&&S.phase==="race",ph=sec*.7+n*.23;
       if(moving)for(let j=0;j<5;j++){const q=(sec*1.7+j/5)%1;dot(x-22*k-q*35*k,y-q*12*k,2+q*3,2+q*2,`rgba(190,160,110,${.6*(1-q)})`)}
-      horse(x,y,k,h.style,n,ph,moving);
+      g.save();g.translate(x,y);g.rotate(tilt(x));horse(0,0,k,h.style,n,ph,moving);g.restore();
       if(wind.includes(n))gust(x,y,k,now);
       if(moving&&boosted(n)){text("🥕💨",x+30*k,y-55*k,20);for(let j=0;j<3;j++)line([[x-45*k-j*6,y-(18+j*9)*k],[x-80*k-j*6,y-(18+j*9)*k]],"#ffe94a",2)}
     });
+    if(turn>.3){const q=at(D,lead),no=Math.max(1,Math.ceil(q.a/(Math.PI/2)-.01));text(`↻ 第${no}コーナー`,W*.4,60,16,"#2ee6ff")}
     topView(D,W-98,46,94,Math.max(48,top-40),xs,false);
   }
   rank.forEach((n,r)=>{const x=14+r*24;dot(x,14,10,10,WAKU[n][0]);g.fillStyle=WAKU[n][1];g.font="bold 12px sans-serif";g.textAlign="center";g.fillText(n+1,x,18)});
