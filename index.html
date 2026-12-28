@@ -67,6 +67,17 @@ main.racing #track{flex:1}
 #carrot button{flex:1;max-width:70px;padding:7px 0;font-size:18px;background:#c65a00}
 main:not(.racing) #mine,main:not(.racing) #carrot{display:none}
 #sound{margin-left:4px;padding:3px 8px;font-size:12px}
+#bar button{font-size:17px}
+#bar button:last-child{background:var(--cyan);color:#000;box-shadow:0 5px #12798a}
+#ready{flex:none;padding:7px;font-size:17px;border-color:#3dff8b}
+#ready.on{background:#3dff8b;color:#000}
+main.racing #ready{display:none}
+#info{position:absolute;inset:0 0 34px;display:flex;gap:4px;padding:4px;background:#14103af2;overflow-y:auto;font-size:11px;line-height:1.35}
+.card{flex:1;min-width:0;border:2px solid var(--cyan);border-radius:8px;padding:3px 6px;margin:auto 0}
+.card strong{font-weight:400;font-size:12px;color:var(--gold)}
+.stat{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.stat i{flex:1;height:8px;background:#0008;border-radius:4px;overflow:hidden}
+.stat b{display:block;height:100%;background:var(--pink)}
 </style>
 </head>
 <body>
@@ -85,24 +96,27 @@ main:not(.racing) #mine,main:not(.racing) #carrot{display:none}
   <b class="big" id="timer"></b>
   <div>コイン <b class="big" id="coins"></b></div>
 </header>
-<div id="track" class="game" hidden><canvas id="cv"></canvas><div id="result" hidden></div><button id="view"></button></div>
+<div id="track" class="game" hidden><canvas id="cv"></canvas><div id="result" hidden></div><div id="info" hidden></div><button id="view"></button></div>
 <div id="mine" class="game" hidden></div>
 <div id="carrot" class="game" hidden></div>
 <div id="tabs" class="game" hidden><button data-t="w">単勝</button><button data-t="q">馬連</button><button data-t="e">馬単</button><button data-t="m">買った馬券</button></div>
 <div id="grid" class="game" hidden></div>
 <div id="pick" class="game" hidden></div>
-<div id="bar" class="game" hidden><button data-a="1">1枚賭け</button><button data-a="10">10枚賭け</button></div>
+<div id="bar" class="game" hidden><button data-a="1">1枚賭け</button><button data-a="10">10枚賭け</button><button data-a="all">全BET</button></div>
+<button id="ready" class="game" hidden></button>
 <div id="players" class="game" hidden></div>
 </main>
 <p id="msg" role="status"></p>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="names.js"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const PREFIX="p2pkeiba-v9-", N=6, DIST=1600, DT=0.1, SPEEDUP=3, BET_MS=30000, RESULT_MS=8000;
+const PREFIX="p2pkeiba-v10-", N=6, DIST=1600, DT=0.1, SPEEDUP=3, BET_MS=45000, RESULT_MS=8000;
 const WAKU=[["#fff","#000"],["#222","#fff"],["#d7262e","#fff"],["#1e5fbf","#fff"],["#f5d416","#000"],["#1d8a45","#fff"]];
-const NAMES="オカネガホシイ,ハシリタクナイ,ゲツヨウビイヤダ,ネボウシマシタ,ヤキニクタベタイ,ソレハナイデショ,マダアワテルナ,テイジデカエル,ニドネダイスキ,オナカペコペコ,サイフガカラッポ,ホンキダスアシタ,タマゴカケゴハン,カレーハノミモノ,ワリカンデイイ,ウマナミノネムケ".split(",");
+// 馬名は names.js。読み込めない・足りないときは予備の名前で補う
+const NAMES=[...new Set([...(window.HORSE_NAMES||[]),..."ウマイチ,ウマニ,ウマサン,ウマヨン,ウマゴ,ウマロク".split(",")])].slice(0,Math.max(6,new Set(window.HORSE_NAMES||[]).size));
 const STYLES=["逃げ","先行","差し","追込"];
 const PACE=[[1.06,.997,.95],[1.03,1,.98],[.975,1,1.033],[.95,.995,1.07]];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
@@ -172,12 +186,12 @@ if(!uid){uid=Math.random().toString(36).slice(2)+Date.now().toString(36);store("
 function newRace(no){
   const dists=[800,1000,1200,1600,1800].filter(d=>d!==H?.dist),dist=dists[Math.random()*dists.length|0];
   const horses=makeHorses(),odds=makeOdds(horses,dist);
-  for(const p of members.values()){p.bets={};p.gain=0;p.carrot=0;if(p.coins<1)p.coins=100}
+  for(const p of members.values()){p.bets={};p.gain=0;p.carrot=0;p.ready=false;if(p.coins<1)p.coins=100}
   H={no,phase:"bet",dist,carrots:[],horses,odds,seed:null,start:0,until:Date.now()+BET_MS};
 }
 function addPlayer(id,name){
   let p=members.get(id);
-  if(!p){p={pid:"p"+members.size,coins:100,bets:{},gain:0,carrot:0};members.set(id,p)}
+  if(!p){p={pid:"p"+members.size,coins:100,bets:{},gain:0,carrot:0,ready:false};members.set(id,p)}
   p.name=String(name||"名無し").slice(0,8);p.online=true;
 }
 function broadcast(){
@@ -188,7 +202,9 @@ function broadcast(){
 }
 function placeBet(id,key,amount){
   const p=members.get(id);
-  if(!p||H.phase!=="bet"||Date.now()>=H.until||![1,10].includes(amount)||!ALL.includes(key)||p.coins<amount)return;
+  if(!p||H.phase!=="bet"||![1,10,"all"].includes(amount)||!ALL.includes(key))return;
+  if(amount==="all")amount=p.coins;
+  if(amount<1||p.coins<amount)return;
   p.coins-=amount;p.bets[key]=(p.bets[key]||0)+amount;
   broadcast();
 }
@@ -201,9 +217,17 @@ function feed(id,horse){
   p.carrot++;H.carrots.push([Number(horse),step]);H.until=H.start+raceMs();
   broadcast();
 }
+function setReady(id,on){
+  const p=members.get(id);
+  if(!p||H.phase!=="bet")return;
+  p.ready=on;broadcast();
+}
 function advance(){
-  if(!H||Date.now()<H.until)return;
+  if(!H||(H.phase!=="bet"&&Date.now()<H.until))return;
   if(H.phase==="bet"){
+    const on=[...members.values()].filter(p=>p.online);
+    // 全員OKなら即発走。そうでなければ時間切れまで待つ
+    if(Date.now()<H.until&&!(on.length&&on.every(p=>p.ready)))return;
     H.phase="race";H.seed=newSeed();H.start=Date.now();
     H.until=H.start+raceMs();
   }else if(H.phase==="race"){
@@ -243,6 +267,7 @@ $("create").onclick=()=>{
         if(!members.has(id)&&members.size>=20)return;
         conns.set(c,id);addPlayer(id,d.name);broadcast();
       }else if(d?.type==="bet"&&conns.has(c))placeBet(conns.get(c),d.key,d.amount);
+      else if(d?.type==="ready"&&conns.has(c))setReady(conns.get(c),d.on===true);
       else if(d?.type==="carrot"&&conns.has(c)&&Number.isInteger(d.horse))feed(conns.get(c),d.horse);
     });
     c.on("close",()=>{
@@ -280,12 +305,34 @@ let tab="w",sel=null,shown="",deadline=0;
 const label=k=>{const [t,c]=k.split(":");return{w:"単勝",q:"馬連",e:"馬単"}[t]+" "+c.split("-").map(i=>+i+1).join(t==="e"?"→":"-")};
 // 倍率の表示: 10倍未満は白、100倍以上は赤、その間は金色
 const odds=v=>`<span style="color:${v<10?"#fff":v>=100?"#ff3b30":"var(--gold)"};text-shadow:0 0 2px #000,0 0 2px #000">${v.toFixed(1)}倍</span>`;
+let infoOff=false;
+const grade=v=>v>=84?"A":v>=72?"B":v>=60?"C":"D";
+const stat=(name,v)=>`<div class="stat">${name}<i><b style="width:${v}%"></b></i>${grade(v)} ${v}</div>`;
+function drawInfo(){
+  const box=$("info");
+  box.hidden=!sel||S.phase!=="bet"||infoOff;
+  if(box.hidden)return;
+  box.innerHTML=sel.slice(2).split("-").map(i=>{
+    const h=S.horses[i],o=S.odds["w:"+i],rank=1+S.horses.filter((_,j)=>S.odds["w:"+j]<o).length;
+    return`<div class="card">${badge(i)} <strong>${esc(h.name)}</strong><div>${STYLES[h.style]}(${["先頭で逃げる","前めで安定","後半に伸びる","最後に一気"][h.style]})</div>${stat("速",h.speed)}${stat("体",h.stamina)}<div>調子 ${["△ 不調","○ 普通","◎ 絶好調"][h.cond]}</div><div>${rank}番人気 ${odds(o)}</div></div>`;
+  }).join("");
+}
+$("info").onclick=()=>{infoOff=true;drawInfo()};
+$("ready").onclick=()=>{
+  const on=!S.players.find(p=>p.pid===me).ready;
+  isHost?setReady(uid,on):hostConn.send({type:"ready",on});
+};
 function draw(){
   const p=S.players.find(p=>p.pid===me),open=S.phase==="bet"&&!S.lost;
   $("coins").textContent=p.coins;
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
   $("grid").style.gridTemplateColumns=`repeat(${tab==="w"?3:tab==="m"?1:5},1fr)`;
   const mine=drawMine(p);
+  drawInfo();
+  const on=S.players.filter(q=>q.online);
+  $("ready").textContent=`${p.ready?"✅ 準備OK(押すと取り消し)":"準備OK"} ${on.filter(q=>q.ready).length}/${on.length}人`;
+  $("ready").className="game"+(p.ready?" on":"");
+  $("ready").disabled=!open;
   $("grid").innerHTML=ALL.filter(k=>k[0]===tab).map(k=>{
     const ids=k.slice(2).split("-"),h=S.horses[ids[0]],bet=p.bets[k];
     const head=tab==="w"?`${["◎","○","▲","△","",""][ALL.slice(0).filter(x=>x[0]==="w"&&S.odds[x]<S.odds[k]).length]}${badge(ids[0])} ${STYLES[h.style]}<br>${esc(h.name)}<br>速${h.speed} 体${h.stamina} 調${["△","○","◎"][h.cond]}`:ids.map(badge).join(tab==="e"?"→":"-");
@@ -293,8 +340,8 @@ function draw(){
   }).join("");
   if(tab==="m")$("grid").innerHTML=mine;
   $("pick").innerHTML=tab==="m"?`合計 ${Object.values(p.bets).reduce((a,b)=>a+b,0)}枚 購入中`:!open?"投票は締め切りました":sel?`${label(sel)} を選択中(${odds(S.odds[sel])})`:"買いたい馬券をタップ → 下のボタンで賭ける";
-  document.querySelectorAll("#bar button").forEach(b=>b.disabled=!open||!sel||p.coins<+b.dataset.a);
-  $("players").innerHTML=[...S.players].sort((a,b)=>b.coins-a.coins).map((q,i)=>`<span>${i+1}位 ${esc(q.name)}${q.pid===me?"★":""} ${q.coins}枚${q.online?"":"(離席)"}</span>`).join("");
+  document.querySelectorAll("#bar button").forEach(b=>b.disabled=!open||!sel||p.coins<(+b.dataset.a||1));
+  $("players").innerHTML=[...S.players].sort((a,b)=>b.coins-a.coins).map((q,i)=>`<span>${i+1}位 ${esc(q.name)}${q.pid===me?"★":""} ${q.coins}枚${q.online?"":"(離席)"}${S.phase==="bet"&&q.ready?"✅":""}</span>`).join("");
 }
 // ---- 描画 ----
 // 脚質ごとの見た目: 毛色、たてがみ、体の太さ、呼び名
@@ -497,11 +544,11 @@ $("carrot").onclick=e=>{
   const h=+b.dataset.h;
   isHost?feed(uid,h):hostConn.send({type:"carrot",horse:h});
 };
-setInterval(()=>{if(S)$("timer").textContent=S.phase==="bet"?Math.max(0,Math.ceil((deadline-performance.now())/1000))+"秒":S.phase==="race"?"GO!":"確定"},200);
+setInterval(()=>{if(S)$("timer").textContent=S.phase==="bet"?`${Math.max(0,Math.ceil((deadline-performance.now())/1000))}秒`:S.phase==="race"?"GO!":"確定"},200);
 $("tabs").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;sel=null;draw()}};
-$("grid").onclick=e=>{const b=e.target.closest("button");if(b){sel=b.dataset.k;draw()}};
+$("grid").onclick=e=>{const b=e.target.closest("button");if(b){sel=b.dataset.k;infoOff=false;draw()}};
 $("bar").onclick=e=>{
-  const amount=+e.target.dataset.a;
+  const a=e.target.dataset.a,amount=a==="all"?a:+a;
   if(!amount||!sel)return;
   isHost?placeBet(uid,sel,amount):hostConn.send({type:"bet",key:sel,amount});
 };
