@@ -78,6 +78,7 @@ main.racing #ready{display:none}
 .stat{display:flex;align-items:center;gap:4px;white-space:nowrap}
 .stat i{flex:1;height:8px;background:#0008;border-radius:4px;overflow:hidden}
 .stat b{display:block;height:100%;background:var(--pink)}
+#result{place-content:safe center!important;overflow-y:auto}
 </style>
 </head>
 <body>
@@ -168,13 +169,24 @@ function makeOdds(horses,dist){
   for(let i=0;i<TRIES;i++)for(const k of hits(simulate(horses,newSeed(),false,dist).order))count[k]=(count[k]||0)+1;
   const win=horses.map((_,i)=>((count["w:"+i]||0)+20)/(TRIES+20*N));
   const ex=(a,b)=>win[a]*win[b]/(1-win[a]);
-  return Object.fromEntries(ALL.map(k=>{
+  const o=Object.fromEntries(ALL.map(k=>{
     const [t,c]=k.split(":"),[a,b]=c.split("-").map(Number);
     const theory=t==="w"?win[a]:t==="e"?ex(a,b):ex(a,b)+ex(b,a);
     const p=((count[k]||0)+PRIOR*theory)/(TRIES+PRIOR);
-    const [min,max]={w:[1.2,12],q:[1.3,60],e:[1.5,120]}[t];
-    return[k,Math.round(Math.min(max,Math.max(min,.72/p))*10)/10];
+    const [min,max]={w:[1.2,12],q:[1.3,150],e:[1.5,999]}[t];
+    return[k,Math.round(Math.min(max,Math.max(min,{w:.72,q:.9,e:.95}[t]/p))*10)/10];
   }));
+  // 馬連は組の2頭の単勝より、馬単は同じ組の馬連より必ず高くする
+  const up=v=>Math.ceil(v*10-1e-9)/10;
+  for(const k of ALL){
+    const [t,c]=k.split(":"),[a,b]=c.split("-").map(Number);
+    if(t==="q")o[k]=Math.max(o[k],up(Math.max(o["w:"+a],o["w:"+b])*1.2));
+  }
+  for(const k of ALL){
+    const [t,c]=k.split(":"),[a,b]=c.split("-").map(Number);
+    if(t==="e")o[k]=Math.max(o[k],up(o[`q:${Math.min(a,b)}-${Math.max(a,b)}`]*1.3));
+  }
+  return o;
 }
 
 // ---- 進行と通信(ホストが正) ----
@@ -325,6 +337,8 @@ $("ready").onclick=()=>{
   const on=!S.players.find(p=>p.pid===me).ready;
   isHost?setReady(uid,on):hostConn.send({type:"ready",on});
 };
+// 同じ券種の中で何番人気か(倍率が低い順。同じ倍率は同じ順位)
+const ninki=k=>1+ALL.filter(x=>x[0]===k[0]&&S.odds[x]<S.odds[k]).length;
 function draw(){
   const p=S.players.find(p=>p.pid===me),open=S.phase==="bet"&&!S.lost;
   $("coins").textContent=p.coins;
@@ -342,7 +356,7 @@ function draw(){
     return`<button data-k="${k}" class="${k===sel?"on":""} ${bet?"has":""}">${head}<em>${odds(S.odds[k])}${bet?`<s>${bet}</s>`:""}</em></button>`;
   }).join("");
   if(tab==="m")$("grid").innerHTML=mine;
-  $("pick").innerHTML=tab==="m"?`合計 ${Object.values(p.bets).reduce((a,b)=>a+b,0)}枚 購入中`:!open?"投票は締め切りました":sel?`${label(sel)} を選択中(${odds(S.odds[sel])})`:"買いたい馬券をタップ → 下のボタンで賭ける";
+  $("pick").innerHTML=tab==="m"?`合計 ${Object.values(p.bets).reduce((a,b)=>a+b,0)}枚 購入中`:!open?"投票は締め切りました":sel?`${label(sel)} ${ninki(sel)}番人気 ${odds(S.odds[sel])}`:"買いたい馬券をタップ → 下のボタンで賭ける";
   document.querySelectorAll("#bar button").forEach(b=>b.disabled=!open||!sel||p.coins<(+b.dataset.a||1));
   $("players").innerHTML=[...S.players].sort((a,b)=>b.coins-a.coins).map((q,i)=>`<span>${i+1}位 ${esc(q.name)}${q.pid===me?"★":""} ${q.coins}枚${q.online?"":"(離席)"}${S.phase==="bet"&&q.ready?"✅":""}</span>`).join("");
 }
@@ -528,7 +542,7 @@ function show(s,you){
     const r=$("result");r.hidden=s.phase!=="result";
     if(s.phase==="result"){
       const p=s.players.find(p=>p.pid===you);
-      r.innerHTML=res.order.slice(0,3).map((i,n)=>`<div>${n+1}着 ${badge(i)} ${esc(s.horses[i].name)} ${n?margin(res.times[i]-res.times[res.order[n-1]]):""}<br><span style="color:var(--cyan);font-size:${n?12:18}px">${1+s.horses.filter((_,j)=>s.odds["w:"+j]<s.odds["w:"+i]).length}番人気 単勝${odds(s.odds["w:"+i])}</span></div>`).join("")+`<div class="big" style="color:var(--gold)">${p.gain?`払戻 ${p.gain}枚!`:Object.keys(p.bets).length?"はずれ":""}</div>`;
+      r.innerHTML=res.order.slice(0,3).map((i,n)=>`<div>${n+1}着 ${badge(i)} ${esc(s.horses[i].name)} ${n?margin(res.times[i]-res.times[res.order[n-1]]):""}<br><span style="color:var(--cyan);font-size:${n?12:18}px">${1+s.horses.filter((_,j)=>s.odds["w:"+j]<s.odds["w:"+i]).length}番人気 単勝${odds(s.odds["w:"+i])}</span></div>`).join("")+hits(res.order).slice(1).map(k=>`<div style="border-top:1px solid #fff5">${label(k)} ${ninki(k)}番人気 ${odds(S.odds[k])}</div>`).join("")+`<div class="big" style="color:var(--gold)">${p.gain?`払戻 ${p.gain}枚!`:Object.keys(p.bets).length?"はずれ":""}</div>`;
     }
   }
   draw();
