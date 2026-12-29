@@ -114,7 +114,7 @@ main.racing #ready{display:none}
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-const PREFIX="p2pkeiba-v10-", N=6, DIST=1600, DT=0.1, SPEEDUP=3, BET_MS=45000, RESULT_MS=8000;
+const PREFIX="p2pkeiba-v11-", N=6, DIST=1600, DT=0.1, SPEEDUP=3, BET_MS=45000, RESULT_MS=8000;
 const WAKU=[["#fff","#000"],["#222","#fff"],["#d7262e","#fff"],["#1e5fbf","#fff"],["#f5d416","#000"],["#1d8a45","#fff"]];
 // 馬名は names.js。読み込めない・足りないときは予備の名前で補う
 const NAMES=[...new Set([...(window.HORSE_NAMES||[]),..."ウマイチ,ウマニ,ウマサン,ウマヨン,ウマゴ,ウマロク".split(",")])].slice(0,Math.max(6,new Set(window.HORSE_NAMES||[]).size));
@@ -234,6 +234,15 @@ function setReady(id,on){
   if(!p||H.phase!=="bet")return;
   p.ready=on;broadcast();
 }
+// スロット。開始で30枚、ベル成功ごとに10枚(10回目は500枚)
+function slotOp(id,op){
+  const p=members.get(id);
+  if(!p)return;
+  if(op==="start"&&p.coins>=30){p.coins-=30;p.slot=0}
+  else if(op==="win"&&Number.isInteger(p.slot)){p.slot++;p.coins+=p.slot===10?500:10;if(p.slot===10)p.slot=null}
+  else return;
+  broadcast();
+}
 function advance(){
   if(!H||(H.phase!=="bet"&&Date.now()<H.until))return;
   if(H.phase==="bet"){
@@ -281,6 +290,7 @@ $("create").onclick=()=>{
         conns.set(c,id);addPlayer(id,d.name);broadcast();
       }else if(d?.type==="bet"&&conns.has(c))placeBet(conns.get(c),d.key,d.amount);
       else if(d?.type==="ready"&&conns.has(c))setReady(conns.get(c),d.on===true);
+      else if(d?.type==="slot"&&conns.has(c))slotOp(conns.get(c),d.op);
       else if(d?.type==="carrot"&&conns.has(c)&&Number.isInteger(d.horse))feed(conns.get(c),d.horse);
     });
     c.on("close",()=>{
@@ -416,14 +426,17 @@ const paths={};
 function path(dist){
   if(paths[dist])return paths[dist];
   let x=0,y=0,a=0;const pts=[{x,y,a,turn:false}];
-  for(const [len,deg=0] of COURSES[dist][1])for(let i=0;i<len/10;i++){
-    a+=deg*Math.PI/180/(len/10);x+=Math.cos(a)*10;y+=Math.sin(a)*10;pts.push({x,y,a,turn:!!deg});
+  for(const [len,deg=0] of COURSES[dist][1]){
+    const dir=Math.cos(a)>=0?1:-1; // 地図で下へ曲がるなら1、上へ曲がるなら-1
+    for(let i=0;i<len/10;i++){
+    a+=deg*Math.PI/180/(len/10);x+=Math.cos(a)*10;y+=Math.sin(a)*10;pts.push({x,y,a,turn:!!deg,dir});
+    }
   }
   return paths[dist]=pts;
 }
 function at(dist,d){
   const p=path(dist),i=Math.max(0,Math.min(p.length-1,Math.floor(d/10))),q=p[i],r=d-i*10;
-  return{x:q.x+Math.cos(q.a)*r,y:q.y+Math.sin(q.a)*r,a:q.a,turn:q.turn};
+  return{x:q.x+Math.cos(q.a)*r,y:q.y+Math.sin(q.a)*r,a:q.a,turn:q.turn,dir:q.dir};
 }
 function topView(dist,bx,by,bw,bh,xs,big){
   const p=path(dist),X=p.map(q=>q.x),Y=p.map(q=>q.y),x0=Math.min(...X),y0=Math.min(...Y),dx=Math.max(...X)-x0,dy=Math.max(...Y)-y0;
@@ -490,12 +503,12 @@ function frame(now){
   else{
     const span=Math.max(30,Math.min(75,lead-tail+14)),cam=lead-span*.82,m=W/span,sx=x=>(x-cam)*m,top=Ht*.34;
     const sky=g.createLinearGradient(0,0,0,top);sky.addColorStop(0,"#3f8fe0");sky.addColorStop(1,"#cfeaff");
-    rect(0,0,W,top,sky);rect(0,top*.45,W,top*.55,"#5b5f77");
+    rect(0,0,W,top,sky);rect(0,top*.45,W,top*.55+50,"#5b5f77");
     const off=cam*m*.3+at(D,lead).a*200;
     for(let c=Math.floor(off/7);c*7-off<W;c++)for(let r=0;r<4;r++)dot(c*7-off+(r%2)*3,top*.55+r*top*.1,2,2.4,["#f66","#fd5","#6cf","#eee","#7d7"][Math.abs(c*7+r*3)%5]);
     // コーナーでは芝と柵が弧を描く。turnは0(直線)から1(コーナー)へなめらかに変わる
-    let turn=0;for(let o=-60;o<=20;o+=10)turn+=at(D,lead+o).turn/9;
-    const amp=turn*Math.min(48,Ht*.14),bend=x=>-amp*(x/W*2-1)**2,tilt=x=>Math.atan(-amp*(x/W*2-1)*4/W);
+    let turn=0;for(let o=-60;o<=20;o+=10){const q=at(D,lead+o);if(q.turn)turn+=q.dir/9}
+    const amp=turn*Math.min(48,Ht*.14),bend=x=>amp*(x/W*2-1)**2,tilt=x=>Math.atan(amp*(x/W*2-1)*4/W);
     const band=(x1,x2,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(x1,Ht);for(let j=0;j<=8;j++){const x=x1+(x2-x1)*j/8;g.lineTo(x,top+bend(x))}g.lineTo(x2,Ht);g.fill()};
     band(0,W,"#2f9a4c");
     for(let s=Math.floor(cam/10)*10;s<cam+span;s+=10)if(s/10%2===0)band(sx(s),sx(s+10),"#278640");
@@ -514,7 +527,7 @@ function frame(now){
       if(wind.includes(n))gust(x,y,k,now);
       if(moving&&boosted(n)){text("🥕💨",x+30*k,y-55*k,20);for(let j=0;j<3;j++)line([[x-45*k-j*6,y-(18+j*9)*k],[x-80*k-j*6,y-(18+j*9)*k]],"#ffe94a",2)}
     });
-    if(turn>.3){const q=at(D,lead),no=Math.max(1,Math.ceil(q.a/(Math.PI/2)-.01));text(`↻ 第${no}コーナー`,W*.4,60,16,"#2ee6ff")}
+    if(Math.abs(turn)>.3){const q=at(D,lead),no=Math.max(1,Math.ceil(q.a/(Math.PI/2)-.01));text(`↻ 第${no}コーナー`,W*.4,60,16,"#2ee6ff")}
     topView(D,W-98,46,94,Math.max(48,top-40),xs,false);
   }
   rank.forEach((n,r)=>{const x=14+r*24;dot(x,14,10,10,WAKU[n][0]);g.fillStyle=WAKU[n][1];g.font="bold 12px sans-serif";g.textAlign="center";g.fillText(n+1,x,18)});
@@ -669,7 +682,8 @@ sb.id="sound";
 const paint=()=>sb.textContent=muted?"🔇":"🔊";
 sb.onclick=()=>{muted=!muted;store("localStorage","keiba-mute",muted?"1":"0");paint();unlock();SFX.tap()};
 paint();$("invite").after(sb);
-document.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b!==sb&&!b.disabled)SFX.tap()},true);
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b!==sb&&!b.disabled&&!b.closest("#slot"))SFX.tap()},true);
 </script>
+<script src="slot.js"></script>
 </body>
 </html>
